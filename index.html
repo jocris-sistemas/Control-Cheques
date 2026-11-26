@@ -2616,7 +2616,7 @@ function armarHojas(lines, folios, h) {
     const mismoNombre = (g[0].l.proveedor || '').trim();
     const firmaOk = S.firma && String(h.solicito || '').trim().toLowerCase() === String(S.perfil.nombre || '').trim().toLowerCase();
     const doc = folioPDF(window.jspdf.jsPDF, {
-      logo: LOGO_JOCRIS, logoRatio: 0.262, fecha: today(), cargo, nombre: mismoNombre, periodo, solicito: h.solicito || S.perfil.nombre,
+      fecha: today(), cargo, nombre: mismoNombre, periodo, solicito: h.solicito || S.perfil.nombre,
       firma: firmaOk ? S.firma : null, autorizo: 'ING. JOSÉ CRISTÓBAL GARCÍA PERALES',
       folios: g.map(x => ({ folio: x.f.folio_numero, vencimiento: x.l.venc || '', monto: Number(x.f.monto),
         conceptos: conceptosDe(x.l) }))
