@@ -436,6 +436,16 @@ input.autollenado{background:rgba(224,180,74,.16)!important;border-color:#e0b44a
 @media(min-width:1600px){
   .cards{grid-template-columns:minmax(0,1fr)!important}
 }
+.rvgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+@media(min-width:640px){.rvgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.rvgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rvc{text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;width:100%;color:var(--ink)}
+.rvc:hover{border-color:var(--gold)}.rvc.on{border:2px solid var(--gold);padding:13px 15px}
+.rvh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;color:var(--navy);font-size:15.5px}
+:root[data-theme="dark"] .rvh{color:#d6e5fa}
+.rvd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.rvd div{display:flex;flex-direction:column;min-width:0}.rvd b{font-size:14px}
+.rvt{min-width:760px}.rvt td{vertical-align:top}.rvt td,.rvt th{padding:8px}
+button.lnk.rvver{background:none;border:0;padding:0;color:var(--navy2);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;font-weight:600;box-shadow:none}
 </style>
 </head>
 <body>
@@ -648,6 +658,7 @@ const ICON = {
   nuevo: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
   rep: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   ing: '<svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6"/><path d="M4 21h16"/></svg>',
+  rentas: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>',
   cancun: '<svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M10 20v-6h4v6"/></svg>',
   bit: '<svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg>',
   money: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -735,7 +746,7 @@ async function boot() {
   $('#app').innerHTML = '<div class="spin">Cargando…</div>';
   const tFirma = sb.from('firmas').select('imagen').maybeSingle().then(r => { S.firma = r && r.data ? r.data.imagen : null; }, () => { S.firma = null; });
   await Promise.all([loadCatalogs(), tFirma]);
-  S.tab = ['pend', 'cheques', 'rep', 'ing'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
+  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
   renderShell();
   refreshPendCount(); cargarAlertas(true); resincronizarPush(); selloActualiza();
   if (!boot._iv) boot._iv = setInterval(() => { if (S.perfil) refreshPendCount(); }, 60000);
@@ -770,6 +781,7 @@ function renderShell() {
   if (puedeCapturar()) tabs.push(['nuevo', 'Nuevo']);
   tabs.push(['rep', 'Resumen']);
   if (veIngresos()) tabs.push(['ing', 'Ingresos']);
+  if (veRentas()) tabs.push(['rentas', 'Rentas']);
   $('#app').innerHTML = `
   <header class="top">
     <div class="brand"><span class="mark">J</span><div>${veCaja() ? 'JOCRIS' : 'JOCRIS · <span class="tl">Control de </span>Cheques'}<small>${esc(S.perfil.nombre)} · ${esc(rolTxt(S.perfil.rol))}</small></div></div>
@@ -820,7 +832,7 @@ function abrirModulo(m, desdeHist) {
   }
   if (B.classList.contains('modo-cancun')) {
     B.classList.remove('modo-cancun');
-    const t = ['pend', 'cheques', 'rep', 'ing'].includes(S.tabPrev) ? S.tabPrev : 'pend';
+    const t = ['pend', 'cheques', 'rep', 'ing', 'rentas'].includes(S.tabPrev) ? S.tabPrev : 'pend';
     if (m === 'caja') { S.tab = t; } else { document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cheques')); altoHeader(); go(t); return; }
   }
   const caja = m === 'caja' && veCaja();
@@ -1232,7 +1244,7 @@ function go(tab) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'nuevo') S.F = null;
   { const b = $('#selbar'); if (b) b.classList.add('hidden'); }
-  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, ing: viewIng, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
+  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
   window.scrollTo(0, 0);
   refreshPendCount(); cargarAlertas(); selloActualiza();
 }
@@ -1512,6 +1524,125 @@ const ingNorm = p => String(p || '').toUpperCase().replace(/^\d+-.*? DE /, '').t
 const ingNombre = r => r.pagador ? ingNorm(r.pagador) : (r.concepto || 'SIN NOMBRE');
 const mesLbl = m => { const [y, mm] = m.split('-'); const n = MESES_N[Number(mm) - 1]; return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + y; };
 const fmtK = n => n ? '$' + Math.round(n).toLocaleString('es-MX') : '–';
+/* ===================== VISTA: RENTAS (pagos a propietarios de villas de Cancún) ===================== */
+// La ve quien ve Ingresos; registra pagos y edita villas solo el Ing. y quien maneja archivos.
+const veRentas = () => veIngresos();
+const editaRentas = () => esAdmin() || !!S.perfil?.puede_archivos;
+const RV_DIAS = 60;   // sin pago en más de estos días: "Revisar"
+const rvPer = p => { const m = String(p || '').match(/^([A-ZÁÉÍÓÚ]{3})\S*\s.*?(\d{4})$/i); if (!m) return ''; const i = MES3.indexOf(m[1].toLowerCase()); return i < 0 ? '' : `${m[2]}-${String(i + 1).padStart(2, '0')}-15`; };
+const rvOrd = r => r.fecha || rvPer(r.periodo) || '';
+const rvAnio = r => rvOrd(r).slice(0, 4);
+async function viewRentas() {
+  const tok = S.rvTok = (S.rvTok || 0) + 1;
+  S.rv = S.rv || { anio: String(new Date().getFullYear()), sel: null };
+  $('#view').innerHTML = `<div class="pagehead"><h2>Rentas</h2><span class="sub">Pagos de renta a propietarios por villa</span></div><div id="rvBody"><div class="sk"></div><div class="sk"></div></div>`;
+  try {
+    const [v, p] = await Promise.all([
+      sb.from('rentas_villas').select('id,nombre,propietario,renta_mensual,orden').eq('activo', true).order('orden'),
+      fetchAll(() => sb.from('rentas_pagos').select('id,villa_id,fecha,importe,periodo,ordenante,referencia,nota,comprobante_path,comprobante_nombre').eq('activo', true))]);
+    if (v.error) throw v.error;
+    if (S.tab !== 'rentas' || tok !== S.rvTok) return;
+    S.rvVillas = v.data || []; S.rvPagos = p || [];
+    if (!S.rvVillas.some(x => x.id === S.rv.sel)) S.rv.sel = S.rvVillas.length ? S.rvVillas[S.rvVillas.length - 1].id : null;
+    pintaRentas();
+  } catch (e) { if (tok === S.rvTok && $('#rvBody')) $('#rvBody').innerHTML = `<div class="warnbox">${esc(errMsg(e))}</div>`; }
+}
+function pintaRentas() {
+  const f = S.rv, V = S.rvVillas || [], P = S.rvPagos || [];
+  const anios = [...new Set(P.map(rvAnio).filter(Boolean))].sort().reverse();
+  if (f.anio && f.anio !== 'todo' && !anios.includes(f.anio)) anios.unshift(f.anio);
+  const enAnio = r => f.anio === 'todo' || rvAnio(r) === f.anio;
+  const sum = a => a.reduce((s, r) => s + cents(r.importe), 0) / 100;
+  const hoy = new Date(today() + 'T12:00:00');
+  const ult = id => P.filter(r => r.villa_id === id && r.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const dias = r => r ? Math.round((hoy - new Date(r.fecha + 'T12:00:00')) / 86400000) : Infinity;
+  const ultimo = P.filter(r => r.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  const sinComp = P.filter(r => !r.comprobante_path).length;
+  const lblA = f.anio === 'todo' ? 'Pagado (todo)' : 'Pagado en ' + f.anio;
+  const kpis = `<div class="kpis"><div class="kpi"><div class="mut sm">${lblA}</div><div class="big">${fmt(sum(P.filter(enAnio)))}</div></div><div class="kpi"><div class="mut sm">Villas con renta</div><div class="big">${V.length}</div></div><div class="kpi"><div class="mut sm">Último pago</div><div class="big">${ultimo ? fdate(ultimo.fecha) : '–'}</div></div><div class="kpi"><div class="mut sm">Pagos sin comprobante</div><div class="big" style="${sinComp ? 'color:var(--warn)' : ''}">${sinComp}</div></div></div>`;
+  const cards = V.map(v => {
+    const u = ult(v.id), d = dias(u), rev = d > RV_DIAS;
+    return `<button class="rvc${v.id === f.sel ? ' on' : ''}" data-rvsel="${v.id}"><div class="rvh"><b>${esc(v.nombre)}</b><span class="chip ${rev ? 'warn' : 'cobrado'}">${rev ? 'Revisar' : 'Al día'}</span></div><div class="mut sm">${esc(v.propietario || '')}</div><div class="rvd"><div><span class="mut sm">Renta</span><b>${v.renta_mensual != null ? fmtK(Number(v.renta_mensual)) : '–'}</b></div><div><span class="mut sm">Último pago</span><b>${u ? fdate(u.fecha) : '–'}</b></div><div><span class="mut sm">${f.anio === 'todo' ? 'Pagado' : 'Pagado ' + f.anio}</span><b>${fmtK(sum(P.filter(r => r.villa_id === v.id && enAnio(r))))}</b></div></div></button>`;
+  }).join('');
+  const v = V.find(x => x.id === f.sel);
+  let det = '';
+  if (v) {
+    const todos = P.filter(r => r.villa_id === v.id), rs = todos.filter(enAnio).sort((a, b) => rvOrd(b).localeCompare(rvOrd(a)));
+    const desde = todos.filter(r => r.fecha).map(r => r.fecha).sort()[0];
+    const sc = todos.filter(r => !r.comprobante_path).length;
+    const fila = r => `<tr><td>${esc(r.periodo || '')}</td><td>${r.fecha ? fdate(r.fecha) : '<span class="mut">–</span>'}</td><td class="r"><b>${r.importe != null ? fmt(r.importe) : '–'}</b></td><td style="white-space:normal">${esc(r.ordenante || '')}</td><td style="white-space:normal">${esc(r.referencia || '')}${r.nota ? `<div class="mut sm">${esc(r.nota)}</div>` : ''}</td><td>${r.comprobante_path ? `<button class="lnk rvver" data-rvver="${r.id}">Ver comprobante</button>` : (editaRentas() && r.fecha ? `<button class="lnk rvver" data-rvadj="${r.id}">Adjuntar</button>` : '<span class="chip warn">Sin comprobante</span>')}</td></tr>`;
+    det = `<div class="card rvdet"><div class="row" style="justify-content:space-between"><div class="grow"><h3 style="margin:0;font-size:17px">${esc(v.nombre)}</h3><div class="mut sm">Propietario: ${esc(v.propietario || '–')} · ${todos.filter(r => r.importe != null).length} pagos${desde ? ' desde ' + fdate(desde).slice(3) : ''}${sc ? ` · ${sc} sin comprobante` : ''}</div></div>${editaRentas() ? `<button class="btn ghost sm" data-rvedit="${v.id}">Editar villa</button>` : ''}</div>
+      <div style="overflow-x:auto;margin-top:10px"><table class="ingtbl rvt"><thead><tr><th>Periodo</th><th>Fecha de pago</th><th class="r">Importe</th><th>Ordenante</th><th>Referencia</th><th>Comprobante</th></tr></thead><tbody>${rs.map(fila).join('') || `<tr><td colspan="6" class="mut">Sin pagos registrados en ${f.anio === 'todo' ? 'el historial' : f.anio}.</td></tr>`}</tbody>${rs.length ? `<tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b>${fmt(sum(rs))}</b></td><td colspan="3"></td></tr></tfoot>` : ''}</table></div></div>`;
+  }
+  $('#rvBody').innerHTML = `<div class="row" style="justify-content:flex-end;margin:-6px 0 12px"><label class="mut sm" for="rvAnio">Año</label><select id="rvAnio" style="width:auto;min-width:110px">${anios.map(a => `<option value="${a}" ${f.anio === a ? 'selected' : ''}>${a}</option>`).join('')}<option value="todo" ${f.anio === 'todo' ? 'selected' : ''}>Todo</option></select>${editaRentas() ? '<button class="btn gold sm" id="rvNuevo">Registrar pago</button>' : ''}</div>${kpis}<div class="rvgrid">${cards}</div>${det}`;
+  $('#rvAnio').onchange = e => { f.anio = e.target.value; pintaRentas(); };
+  const bn = $('#rvNuevo'); if (bn) bn.onclick = () => dlgPagoRenta();
+  document.querySelectorAll('[data-rvsel]').forEach(b => b.onclick = () => { f.sel = Number(b.dataset.rvsel); pintaRentas(); const d = $('.rvdet'); if (d && window.innerWidth < 760) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  document.querySelectorAll('[data-rvver]').forEach(b => b.onclick = () => { const r = P.find(x => x.id === Number(b.dataset.rvver)); if (r) abrirPath(r.comprobante_path); });
+  document.querySelectorAll('[data-rvadj]').forEach(b => b.onclick = () => dlgCompRenta(Number(b.dataset.rvadj)));
+  document.querySelectorAll('[data-rvedit]').forEach(b => b.onclick = () => dlgVillaRenta(Number(b.dataset.rvedit)));
+}
+async function subirCompRenta(villaId, file) {
+  // El almacenamiento solo admite PDF: las fotos se convierten antes de subir.
+  const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const blob = esPdf ? file : await filesToPdf([file]);
+  const path = `rentas/${villaId}/${Date.now()}.pdf`;
+  const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
+  if (up.error) throw up.error;
+  return { path, nombre: String(file.name).replace(/\.(jpe?g|png|webp|heic)$/i, '.pdf').slice(0, 120) };
+}
+function dlgPagoRenta() {
+  const V = S.rvVillas || [];
+  openModal(`<h2 style="margin-top:0">Registrar pago de renta</h2>
+    <label class="f" for="rpVilla">Villa</label><select id="rpVilla">${V.map(v => `<option value="${v.id}" ${v.id === S.rv.sel ? 'selected' : ''}>${esc(v.nombre)} · ${esc(v.propietario || '')}</option>`).join('')}</select>
+    <div class="grid2"><div><label class="f" for="rpFecha">Fecha de pago</label><input type="date" id="rpFecha" value="${today()}"></div><div><label class="f" for="rpImp">Importe</label><input type="text" id="rpImp" inputmode="decimal" placeholder="0.00"></div></div>
+    <label class="f" for="rpPer">Periodo de renta</label><input type="text" id="rpPer" placeholder="Ej. NOV 2026">
+    <label class="f" for="rpOrd">Ordenante</label><input type="text" id="rpOrd" placeholder="Cuenta o empresa que pagó">
+    <label class="f" for="rpRef">Referencia</label><input type="text" id="rpRef" placeholder="Folio o clave de rastreo">
+    <label class="f" for="rpComp">Comprobante (foto o PDF)</label><input type="file" id="rpComp" accept="image/*,application/pdf">
+    <div class="row" style="margin-top:14px"><button class="btn gold grow" id="rpOk">Guardar pago</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  const v0 = V.find(x => x.id === S.rv.sel); if (v0 && v0.renta_mensual) $('#rpImp').value = Number(v0.renta_mensual).toFixed(2);
+  $('#rpVilla').onchange = e => { const v = V.find(x => x.id === Number(e.target.value)); if (v && v.renta_mensual) $('#rpImp').value = Number(v.renta_mensual).toFixed(2); };
+  $('#rpOk').onclick = async () => {
+    const villa = Number($('#rpVilla').value), fecha = $('#rpFecha').value, imp = parseMoney($('#rpImp').value), file = $('#rpComp').files[0];
+    if (!fecha) return toast('Se requiere la fecha de pago.', 'err');
+    if (!(imp > 0)) return toast('Se requiere un importe válido.', 'err');
+    if (!file) return toast('Se requiere el comprobante.', 'err');
+    const b = $('#rpOk'); b.disabled = true; b.textContent = 'Guardando…';
+    try {
+      const c = await subirCompRenta(villa, file);
+      await rpc('renta_registrar_pago', { p_villa: villa, p_fecha: fecha, p_importe: imp, p_periodo: $('#rpPer').value, p_ordenante: $('#rpOrd').value, p_referencia: $('#rpRef').value, p_nota: null, p_path: c.path, p_nombre: c.nombre });
+      closeModal(); toast('Pago registrado.', 'ok'); S.rv.sel = villa; S.rv.anio = fecha.slice(0, 4); viewRentas();
+    } catch (e) { b.disabled = false; b.textContent = 'Guardar pago'; toast(errMsg(e), 'err'); }
+  };
+}
+function dlgCompRenta(id) {
+  const r = (S.rvPagos || []).find(x => x.id === id); if (!r) return;
+  openModal(`<h2 style="margin-top:0">Adjuntar comprobante</h2><div class="mut sm">${fdate(r.fecha)} · ${fmt(r.importe)}</div>
+    <label class="f" for="rcComp">Comprobante (foto o PDF)</label><input type="file" id="rcComp" accept="image/*,application/pdf">
+    <div class="row" style="margin-top:14px"><button class="btn gold grow" id="rcOk">Adjuntar</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  $('#rcOk').onclick = async () => {
+    const file = $('#rcComp').files[0]; if (!file) return toast('Se requiere el comprobante.', 'err');
+    const b = $('#rcOk'); b.disabled = true;
+    try { const c = await subirCompRenta(r.villa_id, file); await rpc('renta_comprobante', { p_pago: id, p_path: c.path, p_nombre: c.nombre }); closeModal(); toast('Comprobante adjuntado.', 'ok'); viewRentas(); }
+    catch (e) { b.disabled = false; toast(errMsg(e), 'err'); }
+  };
+}
+function dlgVillaRenta(id) {
+  const v = (S.rvVillas || []).find(x => x.id === id); if (!v) return;
+  openModal(`<h2 style="margin-top:0">${esc(v.nombre)}</h2>
+    <label class="f" for="rvProp">Propietario</label><input type="text" id="rvProp" value="${esc(v.propietario || '')}">
+    <label class="f" for="rvRenta">Renta mensual</label><input type="text" id="rvRenta" inputmode="decimal" value="${v.renta_mensual != null ? Number(v.renta_mensual).toFixed(2) : ''}">
+    <div class="row" style="margin-top:14px"><button class="btn gold grow" id="rvOk">Guardar</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  $('#rvOk').onclick = async () => {
+    const t = $('#rvRenta').value.trim(), renta = t === '' ? null : parseMoney(t);
+    if (renta !== null && !(renta >= 0)) return toast('Renta inválida.', 'err');
+    $('#rvOk').disabled = true;
+    try { await rpc('renta_editar_villa', { p_villa: id, p_propietario: $('#rvProp').value, p_renta: renta }); closeModal(); toast('Villa actualizada.', 'ok'); viewRentas(); }
+    catch (e) { $('#rvOk').disabled = false; toast(errMsg(e), 'err'); }
+  };
+}
+
 async function viewIng() {
   const tok = S.ingTok = (S.ingTok || 0) + 1;
   S.ing = S.ing || { mes: '', cat: '', q: '', lim: 120 };
@@ -3739,7 +3870,7 @@ document.addEventListener('click', async ev => {
   finally { if (guard) { delete el.dataset.busy; if (el.isConnected && el.textContent !== 'Copiando…') el.disabled = false; } }
 });
 function refreshView(soft) {
-  if (S.tab === 'pend') viewPend(); else if (S.tab === 'cheques') loadList(true); else if (S.tab === 'bit') viewBit(); else if (S.tab === 'ing') viewIng();
+  if (S.tab === 'pend') viewPend(); else if (S.tab === 'cheques') loadList(true); else if (S.tab === 'bit') viewBit(); else if (S.tab === 'ing') viewIng(); else if (S.tab === 'rentas') viewRentas();
   refreshPendCount();
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__pwaPrompt = e; });
