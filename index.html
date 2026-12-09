@@ -1525,8 +1525,8 @@ const ingNombre = r => r.pagador ? ingNorm(r.pagador) : (r.concepto || 'SIN NOMB
 const mesLbl = m => { const [y, mm] = m.split('-'); const n = MESES_N[Number(mm) - 1]; return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + y; };
 const fmtK = n => n ? '$' + Math.round(n).toLocaleString('es-MX') : '–';
 /* ===================== VISTA: RENTAS (pagos a propietarios de villas de Cancún) ===================== */
-// La ve quien ve Ingresos; registra pagos y edita villas solo el Ing. y quien maneja archivos.
-const veRentas = () => veIngresos();
+// La ve quien ve Ingresos y el contador (solo consulta); registra pagos y edita villas solo el Ing. y quien maneja archivos.
+const veRentas = () => veIngresos() || rol() === 'contador';
 const editaRentas = () => esAdmin() || !!S.perfil?.puede_archivos;
 const RV_DIAS = 60;   // sin pago en más de estos días: "Revisar"
 const rvPer = p => { const m = String(p || '').match(/^([A-ZÁÉÍÓÚ]{3})\S*\s.*?(\d{4})$/i); if (!m) return ''; const i = MES3.indexOf(m[1].toLowerCase()); return i < 0 ? '' : `${m[2]}-${String(i + 1).padStart(2, '0')}-15`; };
@@ -1574,7 +1574,7 @@ function pintaRentas() {
     det = `<div class="card rvdet"><div class="row" style="justify-content:space-between"><div class="grow"><h3 style="margin:0;font-size:17px">${esc(v.nombre)}</h3><div class="mut sm">Propietario: ${esc(v.propietario || '–')} · ${todos.filter(r => r.importe != null).length} pagos${desde ? ' desde ' + fdate(desde).slice(3) : ''}${sc ? ` · ${sc} sin comprobante` : ''}</div></div>${editaRentas() ? `<button class="btn ghost sm" data-rvedit="${v.id}">Editar villa</button>` : ''}</div>
       <div style="overflow-x:auto;margin-top:10px"><table class="ingtbl rvt"><thead><tr><th>Periodo</th><th>Fecha de pago</th><th class="r">Importe</th><th>Ordenante</th><th>Referencia</th><th>Comprobante</th></tr></thead><tbody>${rs.map(fila).join('') || `<tr><td colspan="6" class="mut">Sin pagos registrados en ${f.anio === 'todo' ? 'el historial' : f.anio}.</td></tr>`}</tbody>${rs.length ? `<tfoot><tr><td colspan="2"><b>Total</b></td><td class="r"><b>${fmt(sum(rs))}</b></td><td colspan="3"></td></tr></tfoot>` : ''}</table></div></div>`;
   }
-  $('#rvBody').innerHTML = `<div class="row" style="justify-content:flex-end;margin:-6px 0 12px"><label class="mut sm" for="rvAnio">Año</label><select id="rvAnio" style="width:auto;min-width:110px">${anios.map(a => `<option value="${a}" ${f.anio === a ? 'selected' : ''}>${a}</option>`).join('')}<option value="todo" ${f.anio === 'todo' ? 'selected' : ''}>Todo</option></select>${editaRentas() ? '<button class="btn gold sm" id="rvNuevo">Registrar pago</button>' : ''}</div>${kpis}<div class="rvgrid">${cards}</div>${det}`;
+  $('#rvBody').innerHTML = `<div class="row" style="justify-content:flex-end;margin:-6px 0 12px"><label class="mut sm" for="rvAnio">Año</label><select id="rvAnio" style="width:auto;min-width:110px">${anios.map(a => `<option value="${a}" ${f.anio === a ? 'selected' : ''}>${a}</option>`).join('')}<option value="todo" ${f.anio === 'todo' ? 'selected' : ''}>Todo</option></select>${editaRentas() ? '<button class="btn gold sm" id="rvNuevo">Registrar pago</button>' : ''}</div><div class="rvgrid">${cards}</div>${det}`;
   $('#rvAnio').onchange = e => { f.anio = e.target.value; pintaRentas(); };
   const bn = $('#rvNuevo'); if (bn) bn.onclick = () => dlgPagoRenta();
   document.querySelectorAll('[data-rvsel]').forEach(b => b.onclick = () => { f.sel = Number(b.dataset.rvsel); pintaRentas(); const d = $('.rvdet'); if (d && window.innerWidth < 760) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
