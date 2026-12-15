@@ -949,7 +949,7 @@ async function viewFolios() {
   const hoy = new Date(); const ymHoy = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
   S.fo = S.fo || { mes: ymHoy, cargo: null };
   const meses = []; for (let i = 0; i < 14; i++) { const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
-  $('#view').innerHTML = `<div class="pagehead"><h2>Folios por cargo</h2><span class="sub">Gasto del mes y estado de pago de cada folio</span></div>
+  $('#view').innerHTML = `<div class="pagehead"><h2>Folios por cargo</h2><span class="sub">${soloFol() ? 'Alta y consulta de folios de Egbert, Omar y René' : 'Gasto del mes y estado de pago de cada folio'}</span></div>
   <div class="fo-bar"><button class="btn gold" id="foNuevo" type="button">Nuevo folio</button><label>Mes <select id="foMes">${meses.map(m => `<option value="${m}" ${m === S.fo.mes ? 'selected' : ''}>${foMesTxt(m)}</option>`).join('')}</select></label></div>
   <div id="foBody"><div class="sk"></div><div class="sk"></div></div>`;
   $('#foMes').onchange = e => { S.fo.mes = e.target.value; S.fo.cargo = null; viewFolios(); };
@@ -971,6 +971,14 @@ async function viewFolios() {
       const mo = Number(r.monto || 0), obj = (tot - mo > 0.005 && !/INFONAVIT/i.test(r.concepto || '')) ? mo : tot; /* con 16% a ingenieros solo se paga la base */
       const fp = fpm[r.id]; if (fp && !nomi) { pagado = fp.monto; medio = Array.from(fp.med).map(m => m === 'CHEQUE' ? 'Cheque' : 'Efectivo').join(' + '); }
       const est = pagado >= obj - 0.01 ? 'Pagado' : pagado > 0.005 ? 'Parcial' : 'Sin pagar'; return { ...r, tot, obj, pagado, medio, est, nomi, cargo: nom[r.cargo_id] || '—' }; });
+    if (soloFol()) {   // usuario de Platón: solo folio, fecha, concepto y total de René, Egbert y Omar (sin tarjetas, 16% ni estado de pago)
+      const sf = S.fo.sf = S.fo.sf || 'todos'; const NM = { 1: 'ING. EGBERT', 2: 'ING. OMAR', 3: 'ING. RENE' };
+      const ord = rows.filter(r => sf === 'todos' || String(r.cargo_id) === String(sf)).sort((x, y) => (Number(x.cargo_id) - Number(y.cargo_id)) || (Number(x.folio) - Number(y.folio)));
+      $('#foBody').innerHTML = `<div class="fo-bar" style="margin:0 0 10px">${[['todos', 'Todos'], [3, 'René'], [1, 'Egbert'], [2, 'Omar']].map(([k, l]) => `<button class="btn ${String(k) === String(sf) ? 'gold' : 'ghost'}" data-sf="${k}" type="button">${l}</button>`).join('')}</div>
+        <div class="card fo-det"><h3>${sf === 'todos' ? 'Folios' : esc(NM[sf])} · ${foMesTxt(S.fo.mes)}</h3>${ord.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th></tr></thead><tbody>${ord.map(r => `<tr><td>${esc(NM[r.cargo_id] || '')}</td><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r"><b>${fmt(r.monto)}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sin folios en este mes.</div>'}</div>`;
+      $('#foBody').onclick = e => { const b = e.target.closest('[data-sf]'); if (!b) return; S.fo.sf = b.dataset.sf; viewFolios(); };
+      return;
+    }
     const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, cob: 0, n: 0 }; g.tot += r.tot; g.cob += r.pagado > 0.005 ? r.pagado : 0; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
     const foFin = g => Number(g.id) === 18 ? 2 : Number(g.id) === 17 ? 3 : 0; /* contratistas y nómina siempre al final */
     const lista = Object.values(gr).sort((a, b) => (foFin(a) - foFin(b)) || (b.tot - a.tot));
