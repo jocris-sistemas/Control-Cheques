@@ -534,6 +534,11 @@ html[data-est="compacto"] .cd-ben{font-size:14px!important}
 .fo-card{display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--card);border:2px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:var(--ink)}
 .fo-card.sel{border-color:var(--c);box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .fo-n{font-weight:700;font-size:13px;color:var(--mut);letter-spacing:.3px}.fo-card b{font-size:22px}.fo-s{font-size:12.5px;color:var(--mut)}
+.fo-dual{display:grid;grid-template-columns:1fr 1fr;margin:2px 0 3px;border-top:1px solid var(--line);padding-top:7px}
+.fo-dual>span{display:flex;flex-direction:column;gap:1px}
+.fo-dual>span+span{border-left:1px solid var(--line);padding-left:10px}
+.fo-dual em{font-style:normal;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.fo-dual i{font-style:normal;font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .fo-bar2{display:block;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.fo-bar2 i{display:block;height:100%;background:var(--c)}
 .fo-det h3{margin:0 0 10px;font-size:17px}.fo-tw{overflow-x:auto}.fo-t{width:100%;border-collapse:collapse;font-size:14px}
 .fo-t th{text-align:left;font-size:12px;color:var(--mut);padding:8px 10px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.4px}
@@ -966,7 +971,7 @@ async function viewFolios() {
     const foFin = g => Number(g.id) === 18 ? 2 : Number(g.id) === 17 ? 3 : 0; /* contratistas y nómina siempre al final */
     const lista = Object.values(gr).sort((a, b) => (foFin(a) - foFin(b)) || (b.tot - a.tot));
     if (!lista.some(g => g.id === S.fo.cargo)) S.fo.cargo = lista[0]?.id ?? null;
-    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-cards">${lista.map((g, i) => `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt([17, 18].includes(Number(g.id)) ? g.tot : g.cob)}</b>${[17, 18].includes(Number(g.id)) ? '' : `<span class="fo-s">Sin 16%: <b>${fmt(g.cob)}</b> · Con 16%: <b>${fmt(g.tot)}</b></span>`}<span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.obj ? Math.round(g.pag / g.obj * 100) : 0}%"></i></span><span class="fo-s">${[17, 18].includes(Number(g.id)) ? 'Cobrado' : 'Pagado'} ${g.obj ? Math.round(g.pag / g.obj * 100) : 0}% · ${[17, 18].includes(Number(g.id)) ? 'No cobrado' : 'Pendiente'} ${fmt(g.obj - g.pag)}</span></button>`).join('')}</div>
+    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-cards">${lista.map((g, i) => `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt([17, 18].includes(Number(g.id)) ? g.tot : g.cob)}</b>${[1, 2, 3].includes(Number(g.id)) ? `<span class="fo-dual"><span><em>Sin 16%</em><i>${fmt(g.cob)}</i></span><span><em>Con 16%</em><i>${fmt(g.tot)}</i></span></span>` : ''}<span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.obj ? Math.round(g.pag / g.obj * 100) : 0}%"></i></span><span class="fo-s">${[17, 18].includes(Number(g.id)) ? 'Cobrado' : 'Pagado'} ${g.obj ? Math.round(g.pag / g.obj * 100) : 0}% · ${[17, 18].includes(Number(g.id)) ? 'No cobrado' : 'Pendiente'} ${fmt(g.obj - g.pag)}</span></button>`).join('')}</div>
       <div id="foDet"></div>`;
     $('#foBody').innerHTML = body;
     const pintaDet = () => { const g = lista.find(x => x.id === S.fo.cargo); if (!g) return; const fs = rows.filter(r => r.cargo_id === g.id).sort((a, b) => (Number(a.folio) - Number(b.folio)) || String(a.folio).localeCompare(String(b.folio), 'es', { numeric: true }));
