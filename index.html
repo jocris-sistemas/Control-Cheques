@@ -1040,7 +1040,7 @@ async function viewBalance() {
     const prevM = ym(new Date(y, m - 2, 1));
     const [pm, cm, cgs, ct, erC, erP, chs, crC, crE, otr] = await Promise.all([
       fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,concepto,fecha,monto,total_pagar').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', desde).lt('fecha', hasta)),
-      fetchAll(() => sb.from('cancun_movimientos').select('id,folio,concepto,comentarios,fecha,monto,villa').eq('tipo', 'EGRESO').gte('fecha', desde).lt('fecha', hasta)),
+      cnF(fetchAll(() => sb.from('cancun_movimientos').select('id,folio,concepto,comentarios,fecha,monto,villa').eq('tipo', 'EGRESO').gte('fecha', desde).lt('fecha', hasta))),
       sb.from('cargos').select('id,nombre'),
       fetchAll(() => sb.from('caja_historial_semanal').select('semana,importe').eq('grupo', 'CONTRATISTAS').gte('semana', desde).lt('semana', hasta)),
       erData(S.ba.mes), erData(prevM),
@@ -1184,6 +1184,7 @@ const CF_PERS = [{ k: 'DIANA', n: 'Diana Barrios Bonilla', t: 'aseo' }, { k: 'JU
 const cfClas = r => { const c = String(r.concepto || '').toUpperCase().trim(); const rayas = /^RAYAS\b/.test(c); const b = c.replace(/^(RAYAS|DEPOSITO A|PAGO A)\s*-?\s*/, '');
   const p = CF_PERS.find(x => b.startsWith(x.k) || (x.k === 'LUIZA' && b.startsWith('LUISA')) || (x.k === 'SAMUEL' && b.startsWith('SANTIAGO'))); if (!p) return null;
   return { p, sueldo: p.t === 'aseo' ? true : rayas }; };
+const cnF = pr => pr.then(a => (a || []).filter(r => !/ANUL|DUP|CANCEL/i.test(r.folio || '') && !/^\s*CANCELADO\s*$/i.test(r.concepto || '')));
 function cfPersonaHtml(rows, ms, cur) {
   const prev = ms[ms.length - 2]; const P = {}; CF_PERS.forEach(x => { P[x.n] = {}; ms.forEach(k => P[x.n][k] = { s: 0, o: 0, rows: [] }); });
   const admin = []; (rows || []).forEach(r => { const k = String(r.fecha).slice(0, 7); if (!ms.includes(k)) return;
@@ -1223,7 +1224,7 @@ async function viewCancunFin() {
     const [y, m] = S.cf.mes.split('-').map(Number);
     const hasta = ym(new Date(y, m, 1)) + '-01', desde = ym(new Date(y, m - 6, 1)) + '-01';
     const [rows, ing, gcs, reps] = await Promise.all([
-      fetchAll(() => sb.from('cancun_movimientos').select('id,fecha,folio,concepto,comentarios,monto,villa,categoria').eq('tipo', 'EGRESO').gte('fecha', desde).lt('fecha', hasta).order('fecha', { ascending: false })),
+      cnF(fetchAll(() => sb.from('cancun_movimientos').select('id,fecha,folio,concepto,comentarios,monto,villa,categoria').eq('tipo', 'EGRESO').gte('fecha', desde).lt('fecha', hasta).order('fecha', { ascending: false }))),
       fetchAll(() => sb.from('ingresos').select('fecha,monto').eq('oculto', false).eq('categoria', 'CANCUN').gte('fecha', desde).lt('fecha', hasta)),
       fetchAll(() => sb.from('cancun_gastos_comp').select('id,id_mov').gte('fecha', desde).lt('fecha', hasta)).catch(() => []),
       fetchAll(() => sb.from('cancun_reparto').select('id_gasto,villa,pct').gte('fecha_mes', desde.slice(0, 7) + '-01').lt('fecha_mes', hasta)).catch(() => [])]);
@@ -1627,7 +1628,7 @@ async function viewCancun() {
   if (S.cnVista === 'cuadre') return viewCnCuadre();
   try {
     const [mov, rep, gc, bco] = await Promise.all([
-      fetchAll(() => sb.from('cancun_movimientos').select('id,fecha,folio,concepto,monto,pago,tipo,categoria,villa,depto,comentarios,sync_en,pagado,pagado_nota')),
+      cnF(fetchAll(() => sb.from('cancun_movimientos').select('id,fecha,folio,concepto,monto,pago,tipo,categoria,villa,depto,comentarios,sync_en,pagado,pagado_nota'))),
       fetchAll(() => sb.from('cancun_reparto').select('id,id_gasto,villa,depto,monto,categoria')),
       fetchAll(() => sb.from('cancun_gastos_comp').select('id,id_mov')),
       fetchAll(() => sb.from('ingresos').select('fecha,monto').eq('categoria', 'CANCUN')).catch(() => null)]);
