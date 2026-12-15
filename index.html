@@ -1064,7 +1064,7 @@ async function viewBalance() {
       const ims = cs.filter(c => /SEGURO SOCIAL/.test(U(c.beneficiario))), ago = ims.filter(c => /AGOSTO/.test(U(c.concepto))), oct = ims.filter(c => !/AGOSTO/.test(U(c.concepto)));
       const fol = (pm || []).filter(r => String(r.fecha).slice(0, 7) === k && /SEGURO SOCIAL|^IMSS/.test(U(r.concepto)) && !['NOMINA', 'EFECTIVO'].includes(U(cgN[r.cargo_id]))).reduce((a, r) => a + Number(r.total_pagar || r.monto || 0), 0);
       const ln = (c, nom) => add(nom, { folio: 'Cheque ' + c.numero_cheque, fecha: c.fecha, concepto: c.concepto || '' }, k, Number(c.monto || 0), 'Sin folio · ' + (c.beneficiario || ''));
-      ago.forEach(c => ln(c, 'CHEQUES SIN FOLIO · IMSS BIM. AGOSTO'));
+      ago.forEach(c => ln(c, 'PAGO PENDIENTE · IMSS BIM. AGOSTO'));
       cs.filter(c => /IMPUESTO SOBRE NOMINA/.test(U(c.concepto))).forEach(c => ln(c, 'IMSS CONTRATISTAS'));
       const dif = oct.reduce((a, c) => a + Number(c.monto || 0), 0) - fol;
       if (oct.length && Math.abs(dif) > 0.005) add('IMSS CONTRATISTAS', { folio: 'Sobrante', fecha: oct.map(c => c.fecha).sort().pop(), concepto: 'Cheques de IMSS (' + fmt(oct.reduce((a, c) => a + Number(c.monto || 0), 0)) + ') menos folios de IMSS de todos los cargos (' + fmt(fol) + ')' }, k, dif, ''); });
