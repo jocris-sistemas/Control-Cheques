@@ -1242,11 +1242,11 @@ async function viewCancunFin() {
     const parte = r => { const e = r.villa === 'VARIAS / COMPARTIDO' ? REP[r.id] : null; if (!e || !e.length) return [r]; return e.map(([v, p]) => ({ ...r, villa: v, monto: Math.round(p * Number(r.monto || 0) * 100) / 100, _rep: '', comentarios: [r.comentarios, 'Parte ' + Math.round(p * 100) + '% de gasto compartido de ' + fmt(r.monto)].filter(Boolean).join(' · ') })); };
     const filas = (rows || []).flatMap(parte);
     const E = {}; filas.filter(enMes).forEach(r => { const n = (r.villa === 'CANCUN' ? 'OTROS' : r.villa) || 'SIN VILLA'; const o = E[n] = E[n] || { nombre: n, tot: 0, rows: [] }; o.tot += Number(r.monto || 0); o.rows.push(r); });
-    const lista = S.cf.modo === 'persona' ? [] : Object.values(E).sort((a, b) => b.tot - a.tot);
+    const lista = S.cf.modo === 'persona' ? [] : Object.values(E).sort((a, b) => (a.nombre === 'OTROS') - (b.nombre === 'OTROS') || b.tot - a.tot);
     if (!lista.some(o => o.nombre === S.cf.sel)) S.cf.sel = lista[0]?.nombre || null;
     const totEnt = lista.reduce((a, o) => a + o.tot, 0);
     const mat = {}; filas.forEach(r => { const n = (r.villa === 'CANCUN' ? 'OTROS' : r.villa) || 'SIN VILLA'; const k = String(r.fecha).slice(0, 7); const o = mat[n] = mat[n] || {}; o[k] = (o[k] || 0) + Number(r.monto || 0); });
-    const matL = Object.keys(mat).sort((a, b) => (mat[b][cur] || 0) - (mat[a][cur] || 0));
+    const matL = Object.keys(mat).sort((a, b) => (a === 'OTROS') - (b === 'OTROS') || (mat[b][cur] || 0) - (mat[a][cur] || 0));
     $('#cfBody').innerHTML = `<div class="ba-k"><div class="card"><div class="mut sm">Gastos de ${foMesTxt(cur)}</div><div class="ba-v">${fmt(G[cur])}</div><div class="mut sm">${(d >= 0 ? '▲ ' : '▼ ') + Math.abs(d)}% contra el mes anterior</div></div>
       <div class="card"><div class="mut sm">Ingresos de Cancún (cuenta Excer)</div><div class="ba-v">${fmt(I[cur])}</div><div class="mut sm">${(ing || []).filter(enMes).length} depósitos</div></div>
       <div class="card"><div class="mut sm">Resultado</div><div class="ba-v" style="color:${res >= 0 ? 'var(--ok)' : 'var(--bad)'}">${fmt(res)}</div><div class="mut sm">Ingresos menos gastos</div></div></div>
