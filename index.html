@@ -959,7 +959,7 @@ async function viewFolios() {
     const pag = {}; (cf || []).forEach(f => { const c = f.cheques; if (!c || ['cancelado', 'rechazado'].includes(c.estatus) || f.folio_numero == null) return; const k = f.cargo_id + '|' + f.folio_numero; (pag[k] = pag[k] || []).push({ n: c.numero_cheque, ch: chequeraNombre(c.chequera_id), monto: Number(f.monto || 0), cob: !!c.cobrado }); });
     const rows = (mov || []).map(r => { const tot = Number(r.total_pagar || r.monto || 0); const pg = pag[r.cargo_id + '|' + r.folio] || []; const nomi = Number(r.cargo_id) === 17; let pagado = pg.filter(x => !nomi || x.cob).reduce((a, x) => a + x.monto, 0); let medio = pg.map(x => 'Cheque ' + x.n + ' · ' + x.ch).join(', ');
       if (!pg.length && r.medio_pago) { pagado = tot; medio = (r.medio_pago === 'CHEQUE' ? 'Cheque ' + (r.numero_cheque || '') : 'Efectivo'); }
-      const mo = Number(r.monto || 0), obj = tot - mo > 0.005 ? mo : tot; /* con 16% a ingenieros solo se paga la base */
+      const mo = Number(r.monto || 0), obj = (tot - mo > 0.005 && !/INFONAVIT/i.test(r.concepto || '')) ? mo : tot; /* con 16% a ingenieros solo se paga la base */
       const fp = fpm[r.id]; if (fp && !nomi) { pagado = fp.monto; medio = Array.from(fp.med).map(m => m === 'CHEQUE' ? 'Cheque' : 'Efectivo').join(' + '); }
       const est = pagado >= obj - 0.01 ? 'Pagado' : pagado > 0.005 ? 'Parcial' : 'Sin pagar'; return { ...r, tot, obj, pagado, medio, est, nomi, cargo: nom[r.cargo_id] || '—' }; });
     const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, n: 0 }; g.tot += r.tot; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
@@ -1051,7 +1051,8 @@ async function viewBalance() {
     const add = (nom, r, k, monto, det, ex) => { const g = G[nom] = G[nom] || { nom, tot: 0, prev: 0, rows: [] }; if (k === cur) { g.tot += monto; totC += monto; g.rows.push({ folio: r.folio, fecha: r.fecha, concepto: r.concepto, det, monto, sub: ex ? ex.sub : monto, iva: ex ? ex.iva : 0, tot: ex ? ex.tot : monto }); } else { g.prev += monto; totP += monto; } };
     /* 16%: folios de ingenieros con total a pagar > monto → gasto = subtotal (monto); IMSS ya trae el 16% dentro → subtotal = total / 1.16, gasto = total; resto sin 16% */
     (pm || []).filter(r => !['NOMINA', 'EFECTIVO'].includes(String(cgN[r.cargo_id] || '').toUpperCase()) && r.cargo_id !== 13).forEach(r => { const mo = Number(r.monto || 0), tp = Number(r.total_pagar || r.monto || 0); let g, ex;
-      if (tp - mo > 0.005) { g = mo; ex = { sub: mo, iva: tp - mo, tot: tp }; }
+      if (tp - mo > 0.005 && /INFONAVIT/i.test(r.concepto || '')) { g = tp; ex = { sub: mo, iva: tp - mo, tot: tp }; }
+      else if (tp - mo > 0.005) { g = mo; ex = { sub: mo, iva: tp - mo, tot: tp }; }
       else if (/SEGURO SOCIAL|^IMSS/i.test(r.concepto || '')) { const sb2 = Math.round(tp / 1.16 * 100) / 100; g = tp; ex = { sub: sb2, iva: Math.round((tp - sb2) * 100) / 100, tot: tp }; }
       else { g = tp; ex = null; }
       add(ren(cgN[r.cargo_id] || 'SIN CARGO'), r, String(r.fecha).slice(0, 7), g, '', ex); });
