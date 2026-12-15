@@ -876,8 +876,9 @@ async function boot() {
   await Promise.all([loadCatalogs(), tFirma]);
   S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
   renderShell();
-  refreshPendCount(); cargarAlertas(true); resincronizarPush(); selloActualiza();
-  if (!boot._iv) boot._iv = setInterval(() => { if (S.perfil) refreshPendCount(); }, 60000);
+  if (!soloFol()) { refreshPendCount(); cargarAlertas(true); resincronizarPush(); }
+  selloActualiza();
+  if (!boot._iv) boot._iv = setInterval(() => { if (S.perfil && !soloFol()) refreshPendCount(); }, 60000);
 }
 async function loadCatalogs() {
   const [a, b, c, cfR] = await Promise.all([
@@ -885,7 +886,7 @@ async function loadCatalogs() {
     sb.from('cargos').select('*').eq('activo', true).order('id'),
     sb.from('series_folio').select('*'),
     sb.from('folio_pago').select('cargo_id,folio,semana_efectivo,monto_efectivo').eq('conflicto', true).then(r => r, () => ({ data: null }))]);
-  if (a.error || b.error || c.error) { const e = a.error || b.error || c.error; if (S.chequeras.length && S.cargos.length) { toast('No fue posible actualizar los catálogos: ' + errMsg(e), 'err'); return; } toast('No fue posible cargar chequeras y cargos: ' + errMsg(e), 'err'); }
+  if (!soloFol() && (a.error || b.error || c.error)) { const e = a.error || b.error || c.error; if (S.chequeras.length && S.cargos.length) { toast('No fue posible actualizar los catálogos: ' + errMsg(e), 'err'); return; } toast('No fue posible cargar chequeras y cargos: ' + errMsg(e), 'err'); }
   S.chequeras = a.data || []; S.cargos = b.data || [];
   S.series = {}; (c.data || []).forEach(s => S.series[s.cargo_id] = s);
   try {
@@ -902,7 +903,8 @@ async function refreshPendCount() {
 }
 
 /* ===================== SHELL ===================== */
-const veFin = () => veCaja() || veIngresos() || veRentas();
+const soloFol = () => !!S.perfil?.solo_folios;   // usuario de Platón: solo captura y ve folios de Egbert, Omar y René
+const veFin = () => soloFol() || veCaja() || veIngresos() || veRentas();
 function syncFin() {
   const B = document.body; let m = 'cheques';
   if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick'].includes(S.tab)) m = S.tab;
@@ -920,16 +922,17 @@ function renderShell() {
   $('#app').innerHTML = `
   <header class="top">
     <div class="brand"><span class="mark">J</span><div>${veCaja() ? 'JOCRIS' : 'JOCRIS · <span class="tl">Control de </span>Cheques'}</div></div>
-    ${veFin() || veCancun() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
+    ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
-  ${veFin() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Acumulado</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
+  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Acumulado</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
   <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span>${k === 'pend' ? `<span class="badge hidden" id="bPend">0</span>` : ''}</button>`).join('')}</nav>
   <div id="alertaHuecos" class="hidden"></div>
   <main id="view"></main>
   <div id="cajaWrap" class="hidden"></div>`;
   document.body.classList.remove('modo-caja');
   altoHeader();
+  if (soloFol()) { S.tab = 'folios'; document.body.classList.add('modo-cancun'); go('folios'); altoHeader(); return; }
   const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'cajaef'];
   if (MODT.includes(S.tab)) { const dest = S.tab; S.tab = 'pend'; document.body.classList.remove('modo-cancun'); abrirModulo(dest); if (S.tab !== dest) { S.tab = 'pend'; document.body.classList.remove('modo-cancun'); go('pend'); } }
   else { if (!tabs.some(t => t[0] === S.tab)) S.tab = 'pend'; go(S.tab); }
@@ -955,10 +958,11 @@ async function viewFolios() {
     const [y, m] = S.fo.mes.split('-').map(Number); const ini = S.fo.mes + '-01'; const fin = new Date(y, m, 1); const finS = fin.getFullYear() + '-' + String(fin.getMonth() + 1).padStart(2, '0') + '-01';
     const [mov, cf, cg, fpg] = await Promise.all([
       fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,concepto,monto,total_pagar,medio_pago,numero_cheque,unidad').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', ini).lt('fecha', finS).order('fecha', { ascending: false })),
-      fetchAll(() => sb.from('cheque_folios').select('cargo_id,folio_numero,monto,cheques!inner(numero_cheque,chequera_id,estatus,cobrado)').eq('activo', true)),
+      soloFol() ? Promise.resolve([]) : fetchAll(() => sb.from('cheque_folios').select('cargo_id,folio_numero,monto,cheques!inner(numero_cheque,chequera_id,estatus,cobrado)').eq('activo', true)),
       sb.from('cargos').select('id,nombre'),
-      fetchAll(() => sb.from('folio_pagos').select('movimiento_id,monto,medio').eq('activo', true).eq('origen', 'platon')).catch(() => [])]);
+      soloFol() ? Promise.resolve([]) : fetchAll(() => sb.from('folio_pagos').select('movimiento_id,monto,medio').eq('activo', true).eq('origen', 'platon')).catch(() => [])]);
     if (S.tab !== 'folios' || tok !== S.foTok) return;
+    if (soloFol()) for (let i = mov.length - 1; i >= 0; i--) if (![1, 2, 3].includes(Number(mov[i].cargo_id))) mov.splice(i, 1);
     const fpm = {}; (fpg || []).forEach(x => { const o = fpm[x.movimiento_id] = fpm[x.movimiento_id] || { monto: 0, med: new Set() }; o.monto += Number(x.monto || 0); o.med.add(x.medio); });
     const nom = {}; (cg.data || []).forEach(c => nom[c.id] = c.nombre);
     const pag = {}; (cf || []).forEach(f => { const c = f.cheques; if (!c || ['cancelado', 'rechazado'].includes(c.estatus) || f.folio_numero == null) return; const k = f.cargo_id + '|' + String(f.folio_numero).trim().replace(/\s*-?\s*[A-Za-z]$/, ''); /* 419-B, 419 B o 419B suman al folio 419 */ (pag[k] = pag[k] || []).push({ n: c.numero_cheque, ch: chequeraNombre(c.chequera_id), monto: Number(f.monto || 0), cob: !!c.cobrado }); });
@@ -984,7 +988,7 @@ async function viewFolios() {
 /* Alta de un folio nuevo desde Finanzas: usa la misma función de la base que la app de Folios (numeración automática por cargo) y adjunta el archivo original */
 function foModalNuevo() {
   const NO = [8, 9, 16, 19, 20, 21];
-  const cs = (S.cargos || []).filter(c => c.activo !== false && !NO.includes(c.id));
+  const cs = (S.cargos || []).filter(c => c.activo !== false && !NO.includes(c.id) && (!soloFol() || [1, 2, 3].includes(c.id)));
   const UNI = { 1: 'PLATON', 2: 'PLATON', 3: 'PLATON' };
   const hoy = new Date(); const f0 = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
   openModal(`<h3>Nuevo folio</h3>
