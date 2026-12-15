@@ -1189,8 +1189,8 @@ function cfPersonaHtml(rows, ms, cur) {
   const admin = []; (rows || []).forEach(r => { const k = String(r.fecha).slice(0, 7); if (!ms.includes(k)) return;
     if (/^MANTENIMIENTO ADMINISTRATIVO/i.test(r.concepto || '')) { if (k === cur) admin.push(r); return; }
     const c = cfClas(r); if (!c) return; const o = P[c.p.n][k]; o[c.sueldo ? 's' : 'o'] += Number(r.monto || 0); o.rows.push(Object.assign({ _s: c.sueldo }, r)); });
-  const v = S.cf.vp || 'sueldos'; const tipoT = t => t === 'aseo' ? 'Limpieza y mantenimiento' : 'Rayas';
-  const tabs = `<div class="cf-mod" style="margin:6px 0 12px">${[['sueldos', 'Sueldos del mes'], ['meses', 'Mes por mes'], ['detalle', 'Detalle por persona']].map(([a, b]) => `<button data-cfv="${a}" class="${v === a ? 'on' : ''}">${b}</button>`).join('')}</span></div>`.replace('</span></div>', '</div>');
+  const v = 'detalle'; const tipoT = t => t === 'aseo' ? 'Limpieza y mantenimiento' : 'Rayas';
+  const tabs = '';
   const sumS = CF_PERS.reduce((a, x) => a + P[x.n][cur].s, 0), sumO = CF_PERS.reduce((a, x) => a + P[x.n][cur].o, 0), sumP = CF_PERS.reduce((a, x) => a + P[x.n][prev].s, 0);
   const nota = `<div class="mut sm" style="margin:10px 2px">Criterio: en Diana, Judith y Luiza todo lo pagado cuenta como sueldo (incluye limpieza y mantenimiento). En Enrique y Samuel solo cuentan como sueldo las rayas; los demás depósitos se muestran como mantenimientos y otros.</div>`;
   let body = '';
