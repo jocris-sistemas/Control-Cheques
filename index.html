@@ -1233,11 +1233,14 @@ async function viewCancunFin() {
     (ing || []).forEach(r => { const k = String(r.fecha).slice(0, 7); if (k in I) I[k] += Number(r.monto || 0); });
     const pct = (a, b) => b ? Math.round((a - b) / b * 100) : 0; const d = pct(G[cur], G[prev]); const res = I[cur] - G[cur];
     // entidades del mes
-    const E = {}; (rows || []).filter(enMes).forEach(r => { const n = r.villa || 'SIN VILLA'; const o = E[n] = E[n] || { nombre: n, tot: 0, rows: [] }; o.tot += Number(r.monto || 0); o.rows.push(r); });
+    /* El gasto compartido se reparte entre sus villas según el porcentaje registrado; solo queda como VARIAS / COMPARTIDO lo que no tiene reparto */
+    const parte = r => { const e = r.villa === 'VARIAS / COMPARTIDO' ? REP[r.id] : null; if (!e || !e.length) return [r]; return e.map(([v, p]) => ({ ...r, villa: v, monto: Math.round(p * Number(r.monto || 0) * 100) / 100, _rep: '', comentarios: [r.comentarios, 'Parte ' + Math.round(p * 100) + '% de gasto compartido de ' + fmt(r.monto)].filter(Boolean).join(' · ') })); };
+    const filas = (rows || []).flatMap(parte);
+    const E = {}; filas.filter(enMes).forEach(r => { const n = r.villa || 'SIN VILLA'; const o = E[n] = E[n] || { nombre: n, tot: 0, rows: [] }; o.tot += Number(r.monto || 0); o.rows.push(r); });
     const lista = S.cf.modo === 'persona' ? [] : Object.values(E).sort((a, b) => b.tot - a.tot);
     if (!lista.some(o => o.nombre === S.cf.sel)) S.cf.sel = lista[0]?.nombre || null;
     const totEnt = lista.reduce((a, o) => a + o.tot, 0);
-    const mat = {}; (rows || []).forEach(r => { const n = r.villa || 'SIN VILLA'; const k = String(r.fecha).slice(0, 7); const o = mat[n] = mat[n] || {}; o[k] = (o[k] || 0) + Number(r.monto || 0); });
+    const mat = {}; filas.forEach(r => { const n = r.villa || 'SIN VILLA'; const k = String(r.fecha).slice(0, 7); const o = mat[n] = mat[n] || {}; o[k] = (o[k] || 0) + Number(r.monto || 0); });
     const matL = Object.keys(mat).sort((a, b) => (mat[b][cur] || 0) - (mat[a][cur] || 0));
     $('#cfBody').innerHTML = `<div class="ba-k"><div class="card"><div class="mut sm">Gastos de ${foMesTxt(cur)}</div><div class="ba-v">${fmt(G[cur])}</div><div class="mut sm">${(d >= 0 ? '▲ ' : '▼ ') + Math.abs(d)}% contra el mes anterior</div></div>
       <div class="card"><div class="mut sm">Ingresos de Cancún (cuenta Excer)</div><div class="ba-v">${fmt(I[cur])}</div><div class="mut sm">${(ing || []).filter(enMes).length} depósitos</div></div>
