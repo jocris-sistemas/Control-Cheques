@@ -1147,7 +1147,7 @@ async function viewAcum() {
   $('#acAnio').onchange = e => { S.ac.anio = Number(e.target.value); S.ac.sem = null; viewAcum(); };
   $('#acFull').onclick = () => abrirModulo('caja');
   try {
-    const rows = await fetchAll(() => sb.from('caja_historial_semanal').select('semana,orden,folio,grupo,concepto,importe,pagado').gte('semana', S.ac.anio + '-01-01').lte('semana', S.ac.anio + '-12-31').order('semana', { ascending: false }).order('orden', { ascending: true }));
+    const rows = await fetchAll(() => sb.from('caja_historial_semanal').select('semana,orden,folio,grupo,concepto,importe,pagado').gt('importe', 0).gte('semana', S.ac.anio + '-01-01').lte('semana', S.ac.anio + '-12-31').order('semana', { ascending: false }).order('orden', { ascending: true }));
     if (S.tab !== 'acum' || tok !== S.acTok) return;
     const wk = {}; (rows || []).forEach(r => { const w = wk[r.semana] = wk[r.semana] || { fri: r.semana, tot: 0, n: 0, pag: 0, rows: [] }; const v = Number(r.importe || 0); w.tot += v; w.n++; if (r.pagado) w.pag++; w.rows.push(r); });
     const W = Object.values(wk).sort((a, b) => b.fri.localeCompare(a.fri)); W.forEach(w => Object.assign(w, acSemInfo(w.fri)));
@@ -1264,7 +1264,7 @@ async function erData(mes) {
     const [cfo, pm, cj, chq] = await Promise.all([
       fetchAll(() => sb.from('cheque_folios').select('id,cargo_id,folio_numero,monto,cheques!inner(numero_cheque,chequera_id,estatus,fecha,beneficiario,concepto)').eq('activo', true).in('cargo_id', [6, 13]).gte('cheques.fecha', ini).lt('cheques.fecha', fin)),
       fetchAll(() => sb.from('platon_movimientos').select('id,folio,fecha,concepto,monto,total_pagar,medio_pago,numero_cheque').eq('activo', true).eq('tipo', 'EGRESO').eq('cargo_id', 13).gte('fecha', ini).lt('fecha', fin)),
-      fetchAll(() => sb.from('caja_historial_semanal').select('id,semana,folio,concepto,importe').eq('grupo', 'ERICK').gte('semana', ini).lt('semana', fin)),
+      fetchAll(() => sb.from('caja_historial_semanal').select('id,semana,folio,concepto,importe').eq('grupo', 'ERICK').gt('importe', 0).gte('semana', ini).lt('semana', fin)),
       sb.from('chequeras').select('id,nombre')]);
     const chN = {}; ((chq && chq.data) || []).forEach(c => chN[c.id] = c.nombre);
     const key = (f, mt) => String(f == null ? '' : f).trim() + '|' + Number(mt || 0).toFixed(2);
