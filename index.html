@@ -921,7 +921,7 @@ function renderShell() {
   tabs.push(['rep', 'Resumen']);
   $('#app').innerHTML = `
   <header class="top">
-    <div class="brand"><span class="mark">J</span><div>${veCaja() ? 'JOCRIS' : 'JOCRIS · <span class="tl">Control de </span>Cheques'}</div></div>
+    <div class="brand"><span class="mark">J</span><div>${veCaja() || soloFol() ? 'JOCRIS' : 'JOCRIS · <span class="tl">Control de </span>Cheques'}</div></div>
     ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
