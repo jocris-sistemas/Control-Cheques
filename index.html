@@ -948,25 +948,29 @@ async function viewFolios() {
   $('#foNuevo').onclick = () => foModalNuevo();
   try {
     const [y, m] = S.fo.mes.split('-').map(Number); const ini = S.fo.mes + '-01'; const fin = new Date(y, m, 1); const finS = fin.getFullYear() + '-' + String(fin.getMonth() + 1).padStart(2, '0') + '-01';
-    const [mov, cf, cg] = await Promise.all([
+    const [mov, cf, cg, fpg] = await Promise.all([
       fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,concepto,monto,total_pagar,medio_pago,numero_cheque,unidad').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', ini).lt('fecha', finS).order('fecha', { ascending: false })),
       fetchAll(() => sb.from('cheque_folios').select('cargo_id,folio_numero,monto,cheques!inner(numero_cheque,chequera_id,estatus,cobrado)').eq('activo', true)),
-      sb.from('cargos').select('id,nombre')]);
+      sb.from('cargos').select('id,nombre'),
+      fetchAll(() => sb.from('folio_pagos').select('movimiento_id,monto,medio').eq('activo', true).eq('origen', 'platon')).catch(() => [])]);
     if (S.tab !== 'folios' || tok !== S.foTok) return;
+    const fpm = {}; (fpg || []).forEach(x => { const o = fpm[x.movimiento_id] = fpm[x.movimiento_id] || { monto: 0, med: new Set() }; o.monto += Number(x.monto || 0); o.med.add(x.medio); });
     const nom = {}; (cg.data || []).forEach(c => nom[c.id] = c.nombre);
-    const pag = {}; (cf || []).forEach(f => { const c = f.cheques; if (!c || ['cancelado', 'rechazado'].includes(c.estatus) || f.folio_numero == null) return; const k = f.cargo_id + '|' + f.folio_numero; (pag[k] = pag[k] || []).push({ n: c.numero_cheque, ch: chequeraNombre(c.chequera_id), monto: Number(f.monto || 0) }); });
-    const rows = (mov || []).map(r => { const tot = Number(r.total_pagar || r.monto || 0); const pg = pag[r.cargo_id + '|' + r.folio] || []; let pagado = pg.reduce((a, x) => a + x.monto, 0); let medio = pg.map(x => 'Cheque ' + x.n + ' · ' + x.ch).join(', ');
+    const pag = {}; (cf || []).forEach(f => { const c = f.cheques; if (!c || ['cancelado', 'rechazado'].includes(c.estatus) || f.folio_numero == null) return; const k = f.cargo_id + '|' + f.folio_numero; (pag[k] = pag[k] || []).push({ n: c.numero_cheque, ch: chequeraNombre(c.chequera_id), monto: Number(f.monto || 0), cob: !!c.cobrado }); });
+    const rows = (mov || []).map(r => { const tot = Number(r.total_pagar || r.monto || 0); const pg = pag[r.cargo_id + '|' + r.folio] || []; const nomi = Number(r.cargo_id) === 17; let pagado = pg.filter(x => !nomi || x.cob).reduce((a, x) => a + x.monto, 0); let medio = pg.map(x => 'Cheque ' + x.n + ' · ' + x.ch).join(', ');
       if (!pg.length && r.medio_pago) { pagado = tot; medio = (r.medio_pago === 'CHEQUE' ? 'Cheque ' + (r.numero_cheque || '') : 'Efectivo'); }
-      const est = pagado >= tot - 0.01 ? 'Pagado' : pagado > 0.005 ? 'Parcial' : 'Sin pagar'; return { ...r, tot, pagado, medio, est, cargo: nom[r.cargo_id] || '—' }; });
-    const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, pag: 0, n: 0 }; g.tot += r.tot; g.pag += Math.min(r.pagado, r.tot); g.n++; });
+      const mo = Number(r.monto || 0), obj = tot - mo > 0.005 ? mo : tot; /* con 16% a ingenieros solo se paga la base */
+      const fp = fpm[r.id]; if (fp && !nomi) { pagado = fp.monto; medio = Array.from(fp.med).map(m => m === 'CHEQUE' ? 'Cheque' : 'Efectivo').join(' + '); }
+      const est = pagado >= obj - 0.01 ? 'Pagado' : pagado > 0.005 ? 'Parcial' : 'Sin pagar'; return { ...r, tot, obj, pagado, medio, est, nomi, cargo: nom[r.cargo_id] || '—' }; });
+    const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, n: 0 }; g.tot += r.tot; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
     const foFin = g => Number(g.id) === 18 ? 2 : Number(g.id) === 17 ? 3 : 0; /* contratistas y nómina siempre al final */
     const lista = Object.values(gr).sort((a, b) => (foFin(a) - foFin(b)) || (b.tot - a.tot));
     if (!lista.some(g => g.id === S.fo.cargo)) S.fo.cargo = lista[0]?.id ?? null;
-    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-cards">${lista.map((g, i) => `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt(g.tot)}</b><span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.tot ? Math.round(g.pag / g.tot * 100) : 0}%"></i></span><span class="fo-s">Pagado ${g.tot ? Math.round(g.pag / g.tot * 100) : 0}% · Pendiente ${fmt(g.tot - g.pag)}</span></button>`).join('')}</div>
+    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-cards">${lista.map((g, i) => `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt(g.tot)}</b><span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.obj ? Math.round(g.pag / g.obj * 100) : 0}%"></i></span><span class="fo-s">${Number(g.id) === 17 ? 'Cobrado' : 'Pagado'} ${g.obj ? Math.round(g.pag / g.obj * 100) : 0}% · ${Number(g.id) === 17 ? 'No cobrado' : 'Pendiente'} ${fmt(g.obj - g.pag)}</span></button>`).join('')}</div>
       <div id="foDet"></div>`;
     $('#foBody').innerHTML = body;
     const pintaDet = () => { const g = lista.find(x => x.id === S.fo.cargo); if (!g) return; const fs = rows.filter(r => r.cargo_id === g.id).sort((a, b) => (Number(a.folio) - Number(b.folio)) || String(a.folio).localeCompare(String(b.folio), 'es', { numeric: true }));
-      $('#foDet').innerHTML = `<div class="card fo-det"><h3>${esc(g.nombre)} · ${foMesTxt(S.fo.mes)}</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Monto</th><th>Pago</th><th>Estado</th></tr></thead><tbody>${fs.map(r => `<tr><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r">${fmt(r.tot)}</td><td>${esc(r.medio || '—')}${r.est === 'Parcial' ? ' · ' + fmt(r.pagado) : ''}</td><td><span class="fo-e ${r.est === 'Pagado' ? 'ok' : r.est === 'Parcial' ? 'pa' : 'no'}">${r.est}</span></td></tr>`).join('')}</tbody></table></div></div>`; };
+      $('#foDet').innerHTML = `<div class="card fo-det"><h3>${esc(g.nombre)} · ${foMesTxt(S.fo.mes)}</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Monto</th><th>Pago</th><th>Estado</th></tr></thead><tbody>${fs.map(r => `<tr><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r">${fmt(r.tot)}</td><td>${esc(r.medio || '—')}${r.est === 'Parcial' ? ' · ' + fmt(r.pagado) : ''}</td><td><span class="fo-e ${r.est === 'Pagado' ? 'ok' : r.est === 'Parcial' ? 'pa' : 'no'}">${r.nomi ? ({ Pagado: 'Cobrado', Parcial: 'Parcial', 'Sin pagar': 'No cobrado' })[r.est] : r.est}</span></td></tr>`).join('')}</tbody></table></div></div>`; };
     pintaDet();
     $('#foBody').onclick = e => { const b = e.target.closest('[data-fo]'); if (!b) return; S.fo.cargo = Number(b.dataset.fo); $('#foBody').querySelectorAll('.fo-card').forEach(x => x.classList.toggle('sel', x === b)); pintaDet(); };
   } catch (e) { $('#foBody').innerHTML = `<div class="empty">No se pudieron cargar los folios. ${esc(e.message || '')}</div>`; }
@@ -982,7 +986,8 @@ function foModalNuevo() {
     <label class="f">Cargo<select id="nfCargo"><option value="">Seleccionar…</option>${cs.map(c => `<option value="${c.id}" ${c.id === S.fo.cargo ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
     <div class="mut sm" id="nfSig" style="margin:-4px 0 6px"></div>
     <label class="f">Fecha<input id="nfFecha" type="date" value="${f0}"></label>
-    <label class="f">Concepto<input id="nfConc" type="text" autocomplete="off"></label>
+    <label class="f">Nombre o proveedor<input id="nfNom" type="text" autocomplete="off"></label>
+    <label class="f">Concepto (descripción de lo que se paga)<input id="nfConc" type="text" autocomplete="off"></label>
     <label class="f">Monto<input id="nfMonto" type="text" inputmode="decimal" placeholder="0.00"></label>
     <label class="f">Archivo del folio (opcional)<input id="nfArch" type="file" accept="application/pdf,image/*"></label>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn gold" id="nfOk">Guardar folio</button></div>`);
@@ -990,14 +995,15 @@ function foModalNuevo() {
     try { const { data } = await sb.from('platon_movimientos').select('folio').eq('cargo_id', id).eq('tipo', 'EGRESO').eq('activo', true).lt('folio', 1000).order('folio', { ascending: false }).limit(1); el.textContent = 'Folio que se asignará: ' + (((data && data[0] && data[0].folio) || 0) + 1); } catch (e) { el.textContent = ''; } };
   $('#nfCargo').onchange = sig; sig();
   $('#nfOk').onclick = async () => {
-    const btn = $('#nfOk'); const cargo = Number($('#nfCargo').value), fecha = $('#nfFecha').value, conc = $('#nfConc').value.trim(), monto = parseMoney($('#nfMonto').value), f = $('#nfArch').files[0];
+    const btn = $('#nfOk'); const cargo = Number($('#nfCargo').value), fecha = $('#nfFecha').value, nom = $('#nfNom').value.trim(), conc = $('#nfConc').value.trim(), monto = parseMoney($('#nfMonto').value), f = $('#nfArch').files[0];
     if (!cargo) return toast('Se requiere seleccionar el cargo.', 'err');
     if (!fecha) return toast('Se requiere la fecha.', 'err');
+    if (!nom) return toast('Se requiere el nombre o proveedor.', 'err');
     if (!conc) return toast('Se requiere el concepto.', 'err');
     if (!(monto > 0)) return toast('Monto inválido.', 'err');
     btn.disabled = true; btn.textContent = 'Guardando…';
     try {
-      const r = await rpc('folios_capturar', { p_unidad: UNI[cargo] || 'JOCRIS', p_cargo: cargo, p_tipo: 'EGRESO', p_fecha: fecha, p_concepto: conc, p_categoria: null, p_monto: monto });
+      const r = await rpc('folios_capturar_nombre', { p_unidad: UNI[cargo] || 'JOCRIS', p_cargo: cargo, p_tipo: 'EGRESO', p_fecha: fecha, p_nombre: nom, p_concepto: conc, p_categoria: null, p_monto: monto });
       let aviso = '';
       if (f) {
         try {
@@ -1033,7 +1039,7 @@ async function viewBalance() {
       sb.from('cargos').select('id,nombre'),
       fetchAll(() => sb.from('caja_historial_semanal').select('semana,importe').eq('grupo', 'CONTRATISTAS').gte('semana', desde).lt('semana', hasta)),
       erData(S.ba.mes), erData(prevM),
-      fetchAll(() => sb.from('cheques').select('id,numero_cheque,fecha,beneficiario,concepto,monto,estatus,cheque_folios(id,activo)').gte('fecha', desde).lt('fecha', hasta)),
+      fetchAll(() => sb.from('cheques').select('id,numero_cheque,fecha,beneficiario,concepto,monto,estatus,cheque_folios(id,activo,cargo_id)').gte('fecha', desde).lt('fecha', hasta)),
       fetchAll(() => sb.from('cheque_folios').select('id,cargo_id,folio_numero,monto,cheques!inner(numero_cheque,estatus,fecha,beneficiario,concepto)').eq('activo', true).in('cargo_id', [19, 20]).gte('cheques.fecha', desde).lt('cheques.fecha', hasta)),
       fetchAll(() => sb.from('caja_historial_semanal').select('semana,folio,concepto,importe').eq('grupo', 'OTROS').or('concepto.ilike.%CREDITO%,concepto.ilike.%SCOTIA%').gte('semana', desde).lt('semana', hasta)),
       fetchAll(() => sb.from('caja_historial_semanal').select('semana,folio,concepto,importe').eq('grupo', 'OTROS').gte('semana', desde).lt('semana', hasta))]);
@@ -1052,7 +1058,7 @@ async function viewBalance() {
     erC.R.forEach(r => add('ERICK Y OBRA', r, cur, r.monto, (r.medio === 'cheque' ? 'Cheque ' + r.cheque + (r.benef ? ' · ' + r.benef : '') : 'Efectivo · ' + (r.nota || '')))); erP.R.forEach(r => add('ERICK Y OBRA', r, prevM, r.monto, ''));
     /* IMSS: los folios de IMSS de cada cargo ya cuentan; de los cheques solo suman el IMSS pendiente de agosto, el impuesto sobre nómina y el sobrante (cheques de IMSS menos folios) */
     const U = x => String(x || '').toUpperCase();
-    const chI = (chs || []).filter(c => !['cancelado', 'rechazado'].includes(c.estatus) && !(c.cheque_folios || []).some(f => f.activo));
+    const chI = (chs || []).filter(c => !['cancelado', 'rechazado'].includes(c.estatus) && !(c.cheque_folios || []).some(f => f.activo && ![9, 16].includes(f.cargo_id)));
     [cur, prev].forEach(k => { const cs = chI.filter(c => String(c.fecha).slice(0, 7) === k);
       const ims = cs.filter(c => /SEGURO SOCIAL/.test(U(c.beneficiario))), ago = ims.filter(c => /AGOSTO/.test(U(c.concepto))), oct = ims.filter(c => !/AGOSTO/.test(U(c.concepto)));
       const fol = (pm || []).filter(r => String(r.fecha).slice(0, 7) === k && /SEGURO SOCIAL|^IMSS/.test(U(r.concepto)) && !['NOMINA', 'EFECTIVO'].includes(U(cgN[r.cargo_id]))).reduce((a, r) => a + Number(r.total_pagar || r.monto || 0), 0);
@@ -4445,6 +4451,32 @@ boot();
     m.addEventListener('click',function(e){ var x=e.target.closest('button'); if(!x) return; if(x.hasAttribute('data-t')){ try{localStorage.setItem('jocris_tema',x.dataset.t)}catch(er){} try{aplicaTema()}catch(er){} marT(); } else if(x.hasAttribute('data-e')) aplE(x.dataset.e); else aplica(x.dataset.k||''); });
     document.addEventListener('click',function(e){ if(!m.contains(e.target)&&e.target!==b) m.classList.remove('on'); });
   });
+})();
+/* Orden por número de folio en todas las tablas con columna «Folio»: ascendente por defecto; al pulsar el encabezado alterna ascendente / descendente */
+(function () {
+  const key = t => { const m = String(t).trim().match(/^([^\d]*?)(\d+)/); return m ? [m[1].replace(/[\s\-.]+$/g, '').toUpperCase(), Number(m[2])] : null; };
+  const cmp = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
+  let obs = null;
+  const aplica = (t, ix, dir, nth) => {
+    const tb = t.tBodies[0]; if (!tb) return;
+    const rows = Array.from(tb.rows), ok = r => r.cells.length === nth && key(r.cells[ix].textContent);
+    if (rows.some((r, i) => !ok(r) && i < rows.length - 1 && Array.from(r.cells).some(c => c.colSpan > 1))) return;
+    const buenas = rows.filter(ok), resto = rows.filter(r => !ok(r));
+    buenas.sort((a, b) => dir * cmp(key(a.cells[ix].textContent), key(b.cells[ix].textContent)));
+    tb.append(...buenas, ...resto);
+  };
+  const prepara = t => {
+    if (t.__fs) return; const th = Array.from(t.querySelectorAll('thead th')); const ix = th.findIndex(h => /^folio$/i.test(h.textContent.trim()));
+    if (ix < 0 || !t.tBodies[0]) return; t.__fs = 1; t.__dir = 1;
+    const fl = document.createElement('span'); fl.className = 'fs-flecha'; fl.textContent = ' ▲'; th[ix].appendChild(fl); th[ix].style.cursor = 'pointer'; th[ix].title = 'Ordenar por folio';
+    th[ix].addEventListener('click', () => { t.__dir = -t.__dir; fl.textContent = t.__dir > 0 ? ' ▲' : ' ▼'; aplica(t, ix, t.__dir, th.length); });
+    aplica(t, ix, 1, th.length);
+  };
+  let pend = 0;
+  const rev = () => { pend = 0; if (obs) obs.disconnect(); try { document.querySelectorAll('table').forEach(prepara); } catch (e) {} if (obs) obs.observe(document.body, { childList: true, subtree: true }); };
+  obs = new MutationObserver(() => { if (!pend) pend = requestAnimationFrame(rev); });
+  const ini = () => { obs.observe(document.body, { childList: true, subtree: true }); rev(); };
+  if (document.body) ini(); else document.addEventListener('DOMContentLoaded', ini);
 })();
 </script>
 </body>
