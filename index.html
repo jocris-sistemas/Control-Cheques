@@ -944,6 +944,42 @@ function renderShell() {
 /* ===================== FINANZAS · FOLIOS POR CARGO (solo lectura) ===================== */
 const FO_COL = ['#2F6FC4', '#2E8B57', '#D9822B', '#1C8C88', '#8E5BB5', '#B5475B', '#8A6D1F', '#6B7580', '#3F7FB5', '#B0654C'];
 const foMesTxt = ym => { const [y, m] = ym.split('-'); return ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][Number(m) - 1] + ' ' + y; };
+const MESES_MAY = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+function folioPlatonDoc(m) {   // mismo formato de folio JOCRIS (sin logo) que genera la app al capturar cheques
+  const cg = ((S.cargos || []).find(c => Number(c.id) === Number(m.cargo_id)) || {}).nombre || '';
+  return folioPDF(window.jspdf.jsPDF, { fecha: String(m.fecha).slice(0, 10), cargo: cg, nombre: m.nombre || '', periodo: MESES_MAY[Number(String(m.fecha).slice(5, 7)) - 1] || '', solicito: S.perfil.nombre, firma: S.firma || null,
+    autorizo: 'ING. JOSÉ CRISTÓBAL GARCÍA PERALES', folios: [{ folio: m.folio, vencimiento: '', monto: Number(m.monto), conceptos: [m.concepto || ''] }] });
+}
+async function abrirPdfNuevo(getUrl) {
+  const w = window.open('', '_blank');
+  try { const u = await getUrl(); if (w) w.location.href = u; else { const a = document.createElement('a'); a.href = u; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); } }
+  catch (e) { if (w) w.close(); toast(errMsg(e), 'err'); }
+}
+async function folioPlatonImprimir(m, arch) {   // abre el archivo más completo del folio (firmado > generado > original); si no hay, lo genera y lo guarda
+  const best = ['FIRMADO', 'GENERADO', 'ORIGINAL'].map(t => (arch || []).find(x => x.tipo === t)).find(Boolean);
+  let creado = false;
+  await abrirPdfNuevo(async () => {
+    if (best) { const { data, error } = await sb.storage.from('folios-archivos').createSignedUrl(best.path, 300); if (error) throw error; return data.signedUrl; }
+    const blob = folioPlatonDoc(m).output('blob');
+    try {
+      const path = 'platon/' + m.id + '/GENERADO_' + Date.now() + '.pdf';
+      const up = await sb.storage.from('folios-archivos').upload(path, blob, { contentType: 'application/pdf' }); if (up.error) throw up.error;
+      await rpc('folios_archivo_registrar', { p_mov: m.id, p_tipo: 'GENERADO', p_path: path, p_nombre: 'Folio_' + m.folio + '.pdf' }); creado = true;
+    } catch (e) { toast('El folio se abrió, pero no se pudo guardar el archivo: ' + errMsg(e), 'err'); }
+    return URL.createObjectURL(blob);
+  });
+  if (creado && S.tab === 'folios') viewFolios();
+}
+async function folioPlatonFirmado(m, f) {
+  try {
+    const ext = (f.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const path = 'platon/' + m.id + '/FIRMADO_' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('folios-archivos').upload(path, f, { contentType: f.type || 'application/pdf' }); if (up.error) throw up.error;
+    await rpc('folios_archivo_registrar', { p_mov: m.id, p_tipo: 'FIRMADO', p_path: path, p_nombre: f.name });
+    toast('Folio ' + m.folio + ' firmado guardado.', 'ok');
+  } catch (e) { toast(errMsg(e), 'err'); }
+  if (S.tab === 'folios') viewFolios();
+}
 const soloNav = v => `<div class="fo-bar" style="margin:0 0 12px"><button class="btn ${v === 'folios' ? 'gold' : 'ghost'}" data-svf="folios" type="button">Folios</button><button class="btn ${v === 'pagos' ? 'gold' : 'ghost'}" data-svf="pagos" type="button">Pagos</button></div>`;
 const bindSoloNav = () => document.querySelectorAll('[data-svf]').forEach(b => b.onclick = () => { S.sfv = b.dataset.svf; viewFolios(); });
 async function viewSoloPagos() {
@@ -1010,7 +1046,7 @@ async function viewFolios() {
   try {
     const [y, m] = S.fo.mes.split('-').map(Number); const ini = S.fo.mes + '-01'; const fin = new Date(y, m, 1); const finS = fin.getFullYear() + '-' + String(fin.getMonth() + 1).padStart(2, '0') + '-01';
     const [mov, cf, cg, fpg] = await Promise.all([
-      fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,concepto,monto,total_pagar,medio_pago,numero_cheque,unidad').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', ini).lt('fecha', finS).order('fecha', { ascending: false })),
+      fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,concepto,monto,total_pagar,medio_pago,numero_cheque,unidad,nombre').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', ini).lt('fecha', finS).order('fecha', { ascending: false })),
       soloFol() ? Promise.resolve([]) : fetchAll(() => sb.from('cheque_folios').select('cargo_id,folio_numero,monto,cheques!inner(numero_cheque,chequera_id,estatus,cobrado)').eq('activo', true)),
       sb.from('cargos').select('id,nombre'),
       soloFol() ? Promise.resolve([]) : fetchAll(() => sb.from('folio_pagos').select('movimiento_id,monto,medio').eq('activo', true).eq('origen', 'platon')).catch(() => [])]);
@@ -1027,9 +1063,20 @@ async function viewFolios() {
     if (soloFol()) {   // usuario de Platón: solo folio, fecha, concepto y total de René, Egbert y Omar (sin tarjetas, 16% ni estado de pago)
       const sf = S.fo.sf = S.fo.sf || 'todos'; const NM = { 1: 'ING. EGBERT', 2: 'ING. OMAR', 3: 'ING. RENE' };
       const ord = rows.filter(r => sf === 'todos' || String(r.cargo_id) === String(sf)).sort((x, y) => (Number(x.cargo_id) - Number(y.cargo_id)) || (Number(x.folio) - Number(y.folio)));
+      const ids = rows.map(r => r.id); let ar = [];
+      if (ids.length) { try { ar = await fetchAll(() => sb.from('platon_archivos').select('mov_id,tipo,path,nombre').eq('activo', true).in('mov_id', ids)); } catch (e) { ar = []; } }
+      if (S.tab !== 'folios' || tok !== S.foTok) return;
+      const AR = {}; ar.forEach(a => (AR[a.mov_id] = AR[a.mov_id] || []).push(a)); S.fo.AR = AR;
+      const celdaArch = r => { const a = AR[r.id] || [], fi = a.some(x => x.tipo === 'FIRMADO'), ot = a.length > 0;
+        return `<span class="chip ${fi ? 'cobrado' : ot ? 'warn' : ''}">${fi ? 'Firmado' : ot ? 'Sin firmar' : 'Sin archivo'}</span> <button class="btn ghost sm" data-fprint="${r.id}" type="button">Imprimir</button> <button class="btn ghost sm" data-fsub="${r.id}" type="button">Subir firmado</button>`; };
       $('#foBody').innerHTML = `<div class="fo-bar" style="margin:0 0 10px">${[['todos', 'Todos'], [3, 'René'], [1, 'Egbert'], [2, 'Omar']].map(([k, l]) => `<button class="btn ${String(k) === String(sf) ? 'gold' : 'ghost'}" data-sf="${k}" type="button">${l}</button>`).join('')}</div>
-        <div class="card fo-det"><h3>${sf === 'todos' ? 'Folios' : esc(NM[sf])} · ${foMesTxt(S.fo.mes)}</h3>${ord.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th></tr></thead><tbody>${ord.map(r => `<tr><td>${esc(NM[r.cargo_id] || '')}</td><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r"><b>${fmt(r.monto)}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sin folios en este mes.</div>'}</div>`;
-      $('#foBody').onclick = e => { const b = e.target.closest('[data-sf]'); if (!b) return; S.fo.sf = b.dataset.sf; viewFolios(); };
+        <div class="card fo-det"><h3>${sf === 'todos' ? 'Folios' : esc(NM[sf])} · ${foMesTxt(S.fo.mes)}</h3>${ord.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th><th>Archivo</th></tr></thead><tbody>${ord.map(r => `<tr><td>${esc(NM[r.cargo_id] || '')}</td><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r"><b>${fmt(r.monto)}</b></td><td style="white-space:nowrap">${celdaArch(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sin folios en este mes.</div>'}</div>
+        <div class="mut sm" style="margin-top:8px">Imprimir el folio, firmarlo, escanearlo y subir el archivo firmado. Cada archivo queda guardado y se adjunta al cheque con el que se pague.</div>`;
+      $('#foBody').onclick = e => {
+        const b = e.target.closest('[data-sf]'); if (b) { S.fo.sf = b.dataset.sf; return viewFolios(); }
+        const pr = e.target.closest('[data-fprint]'); if (pr) { const m = rows.find(x => String(x.id) === pr.dataset.fprint); if (m) folioPlatonImprimir(m, AR[m.id] || []); return; }
+        const su = e.target.closest('[data-fsub]'); if (su) { const m = rows.find(x => String(x.id) === su.dataset.fsub); if (!m) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/*'; inp.onchange = () => { const f = inp.files[0]; if (f) folioPlatonFirmado(m, f); }; inp.click(); }
+      };
       return;
     }
     const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, cob: 0, sin: 0, n: 0 }; g.tot += r.tot; g.cob += r.pagado > 0.005 ? r.pagado : 0; g.sin += r.sin; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
@@ -1085,6 +1132,7 @@ function foModalNuevo() {
       }
       closeModal(); toast('Folio ' + r.folio + ' guardado.' + aviso, aviso ? 'err' : 'ok');
       S.fo.mes = String(fecha).slice(0, 7); S.fo.cargo = cargo; viewFolios();
+      if (soloFol()) { openModal(`<h2 style="margin-top:0">Folio ${esc(r.folio)} guardado</h2><p>Imprimir el folio, firmarlo, escanearlo y subir el archivo firmado desde la lista (botón «Subir firmado»).</p><div class="row"><button class="btn gold grow" id="nfPrint" type="button">Imprimir folio</button><button class="btn ghost grow" data-act="close" type="button">Cerrar</button></div>`); $('#nfPrint').onclick = () => { closeModal(); folioPlatonImprimir({ id: r.id, folio: r.folio, cargo_id: cargo, fecha, nombre: nom, concepto: conc, monto }, []); }; }
     } catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; btn.textContent = 'Guardar folio'; }
   };
 }
@@ -3349,7 +3397,7 @@ const conceptosDe = l => { const a = String(l.conceptos || '').split('\n').map(t
 function armarHojas(lines, folios, h) {
   const par = emparejarFolios(lines, folios), grupos = {};
   lines.forEach((l, i) => {
-    if (l.modo !== 'sistema' || !par[i]) return;
+    if (l.modo !== 'sistema' || !par[i] || l._plat) return;
     const k = esCancun(l.cargo_id) ? 'CANCUN' : Number(l.cargo_id) + '|' + (l.proveedor || '').trim().toUpperCase();
     (grupos[k] = grupos[k] || []).push({ l, f: par[i] });
   });
@@ -3764,6 +3812,24 @@ async function guardarCheque(confirmado = false) {
       const nums = F.lines.map((l, k) => l.modo === 'archivo' && par[k] ? par[k].folio_numero : null).filter(Boolean).join('-') || 'FOLIOS';
       try { await subirArchivo(c.id, 'folio', F.folioFiles, ('Folio_' + nums).replace(/[^A-Za-z0-9-]+/g, '_') + '.pdf'); } catch (e) { subidaErr = (subidaErr ? subidaErr + ' · ' : '') + 'folio: ' + errMsg(e); }
     }
+    let adjPlat = [];
+    if (!F.editId && c && c.id) {   // folios de René, Egbert u Omar ya cargados por Administración Excering: se adjunta su archivo (firmado > generado > original)
+      try {
+        const parP = emparejarFolios(F.lines, c.folios || []);
+        for (let k = 0; k < F.lines.length; k++) {
+          const l = F.lines[k], fo = parP[k];
+          if (!fo || !['archivo', 'sistema'].includes(l.modo) || ![1, 2, 3].includes(Number(l.cargo_id)) || fo.folio_numero == null) continue;
+          if (l.modo === 'archivo' && F.folioFiles.length) continue;
+          const mv = await sb.from('platon_movimientos').select('id').eq('cargo_id', Number(l.cargo_id)).eq('folio', Number(fo.folio_numero)).eq('tipo', 'EGRESO').eq('activo', true).limit(1);
+          if (!mv.data || !mv.data[0]) continue;
+          const ar = await sb.from('platon_archivos').select('tipo,path,nombre').eq('mov_id', mv.data[0].id).eq('activo', true);
+          const best = ['FIRMADO', 'GENERADO', 'ORIGINAL'].map(t => ((ar.data || []).find(x => x.tipo === t))).find(Boolean); if (!best) continue;
+          const dl = await sb.storage.from('folios-archivos').download(best.path); if (dl.error) throw dl.error;
+          await subirArchivo(c.id, 'folio', [new File([dl.data], best.nombre || 'folio.pdf', { type: dl.data.type || 'application/pdf' })], ('Folio_' + cargoNombre(Number(l.cargo_id)) + '_' + fo.folio_numero + (best.tipo === 'FIRMADO' ? '_firmado' : '')).replace(/[^A-Za-z0-9_-]+/g, '_') + '.pdf');
+          l._plat = true; adjPlat.push(cargoNombre(Number(l.cargo_id)) + ' ' + fo.folio_numero + (best.tipo === 'FIRMADO' ? ' (firmado)' : ''));
+        }
+      } catch (e) { subidaErr = (subidaErr ? subidaErr + ' · ' : '') + 'archivo de folio desde Folios: ' + errMsg(e); }
+    }
     if (F.copia) {
       const fallos = [];
       for (const a of F.copia.arch.filter(x => x.on)) {
@@ -3781,6 +3847,7 @@ async function guardarCheque(confirmado = false) {
       <div class="okbox">Pendiente de autorización del Ing. Cristóbal.</div>
       ${subidaErr ? `<div class="warnbox">El cheque se guardó, pero no fue posible cargar un archivo: ${esc(subidaErr)}. ${puedeArchivos() ? 'Cargarlo desde el detalle.' : 'Solicitar a Pedro que lo cargue.'}</div>` : ''}
       ${hojasErr ? `<div class="warnbox">El cheque se guardó, pero no fue posible generar o guardar un folio: ${esc(hojasErr)}.</div>` : ''}
+      ${adjPlat.length ? `<div class="okbox">Archivo del folio tomado de Folios y adjuntado al cheque: ${esc(adjPlat.join(', '))}.</div>` : ''}
       ${S.hojas.length ? `<div class="okbox">Folios generados y guardados en el cheque:</div><div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${S.hojas.map((hj, k) => `<button class="btn ghost sm" data-act="dlfolio" data-i="${k}">Descargar folio ${esc(hj.nums)}</button>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:12px"><button class="btn gold" data-act="poliza" data-id="${c.id}">Ver y imprimir póliza</button><button class="btn ghost" data-act="detalle" data-id="${c.id}">Ver cheque</button><button class="btn ghost" data-act="otro">Capturar otro</button></div>`);
   } catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; btn.textContent = F.editId ? 'Guardar cambios y reenviar a autorización' : 'Generar póliza y enviar a autorización'; }
