@@ -947,7 +947,7 @@ const foMesTxt = ym => { const [y, m] = ym.split('-'); return ['Enero', 'Febrero
 const MESES_MAY = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 function folioPlatonDoc(m) {   // mismo formato de folio JOCRIS (sin logo) que genera la app al capturar cheques
   const cg = ((S.cargos || []).find(c => Number(c.id) === Number(m.cargo_id)) || {}).nombre || '';
-  return folioPDF(window.jspdf.jsPDF, { fecha: String(m.fecha).slice(0, 10), cargo: cg, nombre: m.nombre || '', periodo: MESES_MAY[Number(String(m.fecha).slice(5, 7)) - 1] || '', solicito: S.perfil.nombre, firma: S.firma || null,
+  return folioPDF(window.jspdf.jsPDF, { fecha: String(m.fecha).slice(0, 10), cargo: cg, nombre: m.nombre || '', periodo: MESES_MAY[Number(String(m.fecha).slice(5, 7)) - 1] || '', solicito: ({ 1: 'ING. EGBERT R. SIERCKE RDZ', 2: 'ING. OMAR ELIZONDO SERNA', 3: 'ING. RENE MTZ ESCAMILLA' })[Number(m.cargo_id)] || cg || S.perfil.nombre, firma: null, /* solicita el ingeniero del cargo; sin firma digital de quien imprime */
     autorizo: 'ING. JOSÉ CRISTÓBAL GARCÍA PERALES', folios: [{ folio: m.folio, vencimiento: '', monto: Number(m.monto), conceptos: [m.concepto || ''] }] });
 }
 async function abrirPdfNuevo(getUrl) {
@@ -956,12 +956,12 @@ async function abrirPdfNuevo(getUrl) {
   catch (e) { if (w) w.close(); toast(errMsg(e), 'err'); }
 }
 async function folioPlatonImprimir(m, arch) {   // abre el archivo más completo del folio (firmado > generado > original); si no hay, lo genera y lo guarda
-  const best = ['FIRMADO', 'GENERADO', 'ORIGINAL'].map(t => (arch || []).find(x => x.tipo === t)).find(Boolean);
+  const best = ['FIRMADO', 'ORIGINAL'].map(t => (arch || []).find(x => x.tipo === t)).find(Boolean);   // los GENERADO anteriores no se reutilizan: se rehacen con el solicitante actual
   let creado = false;
   await abrirPdfNuevo(async () => {
     if (best) { const { data, error } = await sb.storage.from('folios-archivos').createSignedUrl(best.path, 300); if (error) throw error; return data.signedUrl; }
     const blob = folioPlatonDoc(m).output('blob');
-    try {
+    if (!(arch || []).some(x => x.tipo === 'GENERADO')) try {
       const path = 'platon/' + m.id + '/GENERADO_' + Date.now() + '.pdf';
       const up = await sb.storage.from('folios-archivos').upload(path, blob, { contentType: 'application/pdf' }); if (up.error) throw up.error;
       await rpc('folios_archivo_registrar', { p_mov: m.id, p_tipo: 'GENERADO', p_path: path, p_nombre: 'Folio_' + m.folio + '.pdf' }); creado = true;
@@ -3830,12 +3830,12 @@ async function guardarCheque(confirmado = false) {
           const l = F.lines[k], fo = parP[k];
           if (!fo || !['archivo', 'sistema'].includes(l.modo) || ![1, 2, 3].includes(Number(l.cargo_id)) || fo.folio_numero == null) continue;
           if (l.modo === 'archivo' && F.folioFiles.length) continue;
-          const mv = await sb.from('platon_movimientos').select('id').eq('cargo_id', Number(l.cargo_id)).eq('folio', Number(fo.folio_numero)).eq('tipo', 'EGRESO').eq('activo', true).limit(1);
+          const mv = await sb.from('platon_movimientos').select('id,folio,cargo_id,fecha,nombre,concepto,monto').eq('cargo_id', Number(l.cargo_id)).eq('folio', Number(fo.folio_numero)).eq('tipo', 'EGRESO').eq('activo', true).limit(1);
           if (!mv.data || !mv.data[0]) continue;
           const ar = await sb.from('platon_archivos').select('tipo,path,nombre').eq('mov_id', mv.data[0].id).eq('activo', true);
-          const best = ['FIRMADO', 'GENERADO', 'ORIGINAL'].map(t => ((ar.data || []).find(x => x.tipo === t))).find(Boolean); if (!best) continue;
-          const dl = await sb.storage.from('folios-archivos').download(best.path); if (dl.error) throw dl.error;
-          await subirArchivo(c.id, 'folio', [new File([dl.data], best.nombre || 'folio.pdf', { type: dl.data.type || 'application/pdf' })], ('Folio_' + cargoNombre(Number(l.cargo_id)) + '_' + fo.folio_numero + (best.tipo === 'FIRMADO' ? '_firmado' : '')).replace(/[^A-Za-z0-9_-]+/g, '_') + '.pdf');
+          let best = ['FIRMADO', 'ORIGINAL'].map(t => ((ar.data || []).find(x => x.tipo === t))).find(Boolean); if (!best && !(ar.data || []).length) continue;
+          let blobF; if (best) { const dl = await sb.storage.from('folios-archivos').download(best.path); if (dl.error) throw dl.error; blobF = dl.data; } else { blobF = folioPlatonDoc(mv.data[0]).output('blob'); best = { tipo: 'GENERADO', nombre: 'Folio_' + fo.folio_numero + '.pdf' }; }
+          await subirArchivo(c.id, 'folio', [new File([blobF], best.nombre || 'folio.pdf', { type: blobF.type || 'application/pdf' })], ('Folio_' + cargoNombre(Number(l.cargo_id)) + '_' + fo.folio_numero + (best.tipo === 'FIRMADO' ? '_firmado' : '')).replace(/[^A-Za-z0-9_-]+/g, '_') + '.pdf');
           l._plat = true; adjPlat.push(cargoNombre(Number(l.cargo_id)) + ' ' + fo.folio_numero + (best.tipo === 'FIRMADO' ? ' (firmado)' : ''));
         }
       } catch (e) { subidaErr = (subidaErr ? subidaErr + ' · ' : '') + 'archivo de folio desde Folios: ' + errMsg(e); }
