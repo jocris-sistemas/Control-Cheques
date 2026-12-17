@@ -999,7 +999,7 @@ async function viewSoloPagos() {
   $('#view').innerHTML = `${soloNav('pagos')}<div class="pagehead"><h2>Pagos recibidos</h2><span class="sub">Clasificar los depósitos como René, Egbert u Omar</span></div><div id="spBody"><div class="sk"></div><div class="sk"></div></div>`;
   bindSoloNav();
   try {
-    const rows = await fetchAll(() => sb.from('ingresos').select('id,fecha,monto,pagador,concepto,categoria,nota,enviado_en').order('fecha', { ascending: false }));
+    const rows = await fetchAll(() => sb.from('ingresos').select('id,fecha,monto,pagador,concepto,categoria,nota,cuenta,enviado_en').order('fecha', { ascending: false }));
     if (S.tab !== 'folios' || S.sfv !== 'pagos' || tok !== S.spTok) return;
     S.spRows = rows; pintaSoloPagos();
   } catch (e) { if (tok === S.spTok && $('#spBody')) $('#spBody').innerHTML = `<div class="warnbox">${esc(errMsg(e))}</div>`; }
@@ -1019,7 +1019,7 @@ function pintaSoloPagos() {
     <div class="filters" style="margin:10px 0"><select id="spMes" aria-label="Mes"><option value="">Todos los meses</option>${meses.map(m => `<option value="${m}" ${f.mes === m ? 'selected' : ''}>${mesLbl(m)}</option>`).join('')}</select><input id="spQ" type="text" placeholder="Buscar pagador, concepto o monto" value="${esc(f.q)}"></div>
     <div class="fo-bar" style="margin:0 0 10px">${chips.map(([k, l]) => `<button class="btn ${f.cat === k ? 'gold' : 'ghost'}" data-spcat="${k}" type="button">${l}</button>`).join('')}</div>
     <div class="card"><h3 class="rh">${f.cat === 'NULL' ? 'Por clasificar' : f.cat ? NM[f.cat] : 'Todos los pagos'}${f.mes ? ' · ' + mesLbl(f.mes) : ''} <span class="mut sm">· ${a.length} depósito${a.length === 1 ? '' : 's'} · ${fmt(sum(a) / 100)}</span></h3>
-    ${a.slice(0, 200).map(r => `<div class="ingrow"><div class="grow" style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(ingNombre(r))}</div><div class="mut sm">${fdate(r.fecha)}${r.concepto && r.pagador ? ' · ' + esc(String(r.concepto).slice(0, 40)) : ''}${r.nota ? ' · ' + esc(r.nota) : ''}</div></div><div class="money" style="white-space:nowrap;font-weight:700">${fmt(r.monto)}</div><select class="ingsel c-${r.categoria || 'NULL'}" data-spsel="${r.id}" aria-label="Clasificar">${opts(r.categoria)}</select>${r.categoria ? '' : `<button class="btn ghost sm" data-spdev="${r.id}" type="button">Devolver</button>`}</div>`).join('') || '<div class="mut sm">Sin depósitos.</div>'}
+    ${a.slice(0, 200).map(r => `<div class="ingrow"><div class="grow" style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(ingNombre(r))}</div><div class="mut sm">${fdate(r.fecha)}${r.concepto && r.pagador ? ' · ' + esc(String(r.concepto).slice(0, 40)) : ''}${r.nota ? ' · ' + esc(r.nota) : ''}${r.cuenta && r.cuenta !== 'Excer Afirme' ? ' · <b>' + esc(r.cuenta) + '</b>' : ''}</div></div><div class="money" style="white-space:nowrap;font-weight:700">${fmt(r.monto)}</div><select class="ingsel c-${r.categoria || 'NULL'}" data-spsel="${r.id}" aria-label="Clasificar">${opts(r.categoria)}</select>${r.categoria ? '' : `<button class="btn ghost sm" data-spdev="${r.id}" type="button">Devolver</button>`}</div>`).join('') || '<div class="mut sm">Sin depósitos.</div>'}
     ${a.length > 200 ? '<div class="mut sm" style="margin-top:8px">Se muestran los primeros 200; usar los filtros para acotar.</div>' : ''}</div>`;
   const B = $('#spBody');
   $('#spMes').onchange = e => { f.mes = e.target.value; pintaSoloPagos(); };
