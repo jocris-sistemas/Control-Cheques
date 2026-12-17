@@ -992,8 +992,10 @@ async function folioPlatonFirmado(m, f) {
   } catch (e) { toast(errMsg(e), 'err'); }
   if (S.tab === 'folios') viewFolios();
 }
-const soloNav = v => `<div class="fo-bar" style="margin:0 0 12px"><button class="btn ${v === 'folios' ? 'gold' : 'ghost'}" data-svf="folios" type="button">Folios</button><button class="btn ${v === 'pagos' ? 'gold' : 'ghost'}" data-svf="pagos" type="button">Pagos</button></div>`;
-const bindSoloNav = () => document.querySelectorAll('[data-svf]').forEach(b => b.onclick = () => { S.sfv = b.dataset.svf; viewFolios(); });
+const soloNav = v => `<div class="fo-bar" style="margin:0 0 12px"><button class="btn ${v === 'folios' ? 'gold' : 'ghost'}" data-svf="folios" type="button">Folios</button><button class="btn ${v === 'pagos' ? 'gold' : 'ghost'}" data-svf="pagos" type="button">Pagos<span class="spb" style="display:${S.spPend ? 'inline-block' : 'none'};background:#d93025;color:#fff;border-radius:10px;font-size:11px;font-weight:700;min-width:18px;padding:1px 6px;margin-left:6px;line-height:16px;text-align:center">${S.spPend || 0}</span></button></div>`;
+const spBadge = n => { S.spPend = n; document.querySelectorAll('.spb').forEach(e => { e.textContent = n; e.style.display = n ? 'inline-block' : 'none'; }); };
+const spContar = async () => { try { const { count, error } = await sb.from('ingresos').select('id', { count: 'exact', head: true }).is('categoria', null); if (!error && count != null) spBadge(count); } catch (e) { /* sin contador */ } };
+const bindSoloNav = () => { document.querySelectorAll('[data-svf]').forEach(b => b.onclick = () => { S.sfv = b.dataset.svf; viewFolios(); }); spContar(); };
 async function viewSoloPagos() {
   const tok = S.spTok = (S.spTok || 0) + 1; S.sp = S.sp || { mes: '', cat: 'NULL', q: '' };
   $('#view').innerHTML = `${soloNav('pagos')}<div class="pagehead"><h2>Pagos recibidos</h2><span class="sub">Clasificar los depósitos como René, Egbert u Omar</span></div><div id="spBody"><div class="sk"></div><div class="sk"></div></div>`;
@@ -1012,7 +1014,7 @@ function pintaSoloPagos() {
   let a = base.filter(r => f.cat === '' ? true : f.cat === 'NULL' ? !r.categoria : r.categoria === f.cat);
   if (q) a = a.filter(r => (ingNombre(r) + ' ' + (r.concepto || '') + ' ' + Number(r.monto).toFixed(2) + ' ' + fmt(r.monto)).toLowerCase().includes(q));
   const sum = x => x.reduce((t, r) => t + cents(r.monto), 0);
-  const nPend = all.filter(r => !r.categoria).length;
+  const nPend = all.filter(r => !r.categoria).length; spBadge(nPend);
   const chips = [['NULL', 'Por clasificar (' + base.filter(r => !r.categoria).length + ')'], ['RENE', 'René'], ['EGBERT', 'Egbert'], ['OMAR', 'Omar'], ['', 'Todos']];
   const opts = c => `<option value="">Por clasificar</option>` + Object.entries(NM).map(([k, l]) => `<option value="${k}" ${c === k ? 'selected' : ''}>${l}</option>`).join('');
   $('#spBody').innerHTML = `${nPend ? `<div class="warnbox"><b>${nPend} depósito${nPend === 1 ? '' : 's'} por clasificar</b></div>` : ''}
@@ -1085,7 +1087,7 @@ async function viewFolios() {
       if (S.tab !== 'folios' || tok !== S.foTok) return;
       const AR = {}; ar.forEach(a => (AR[a.mov_id] = AR[a.mov_id] || []).push(a)); S.fo.AR = AR;
       const celdaArch = r => { const a = AR[r.id] || [], fi = a.some(x => x.tipo === 'FIRMADO'), ot = a.length > 0;
-        return `<span class="chip ${fi ? 'cobrado' : ot ? 'warn' : ''}">${fi ? 'Firmado' : ot ? 'Sin firmar' : 'Sin archivo'}</span> <button class="btn ghost sm" data-fprint="${r.id}" type="button">Imprimir</button>`; };
+        return `<button class="btn ghost sm" data-fprint="${r.id}" type="button">Imprimir</button>`; };
       $('#foBody').innerHTML = `<div class="fo-bar" style="margin:0 0 10px">${[['todos', 'Todos'], [3, 'René'], [1, 'Egbert'], [2, 'Omar']].map(([k, l]) => `<button class="btn ${String(k) === String(sf) ? 'gold' : 'ghost'}" data-sf="${k}" type="button">${l}</button>`).join('')}</div>
         <div class="card fo-det"><h3>${sf === 'todos' ? 'Folios' : esc(NM[sf])} · ${foMesTxt(S.fo.mes)}</h3>${ord.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th><th>Archivo</th></tr></thead><tbody>${ord.map(r => `<tr><td>${esc(NM[r.cargo_id] || '')}</td><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r"><b>${fmt(r.monto)}</b></td><td style="white-space:nowrap">${celdaArch(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sin folios en este mes.</div>'}</div>
         <div class="mut sm" style="margin-top:8px">El folio firmado se carga desde el registro del folio. Cada archivo queda guardado y se adjunta al cheque con el que se pague.</div>`;
