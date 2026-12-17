@@ -886,7 +886,7 @@ async function boot() {
   $('#app').innerHTML = '<div class="spin">Cargando…</div>';
   const tFirma = sb.from('firmas').select('imagen').maybeSingle().then(r => { S.firma = r && r.data ? r.data.imagen : null; }, () => { S.firma = null; });
   await Promise.all([loadCatalogs(), tFirma]);
-  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
+  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
   renderShell();
   if (!soloFol()) { refreshPendCount(); cargarAlertas(true); resincronizarPush(); }
   selloActualiza();
@@ -919,8 +919,8 @@ const soloFol = () => !!S.perfil?.solo_folios;   // usuario de Platón: solo cap
 const veFin = () => soloFol() || veCaja() || veIngresos() || veRentas();
 function syncFin() {
   const B = document.body; let m = 'cheques';
-  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) m = S.tab;
-  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(m);
+  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) m = S.tab;
+  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(m);
   document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.grp === 'fin' ? enFin : b.dataset.mod === m));
   const sb = document.getElementById('finSub');
   if (sb) { sb.classList.toggle('hidden', !enFin); sb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mod === m)); }
@@ -937,7 +937,7 @@ function renderShell() {
     ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
-  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Acumulado actual</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Historial de acumulados</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
+  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Acumulado actual</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Historial de acumulados</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veCaja() || veIngresos() ? '<button data-act="modulo" data-mod="repp">Reporte Platón</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
   <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span>${k === 'pend' ? `<span class="badge hidden" id="bPend">0</span>` : ''}</button>`).join('')}</nav>
   <div id="alertaHuecos" class="hidden"></div>
   <main id="view"></main>
@@ -945,7 +945,7 @@ function renderShell() {
   document.body.classList.remove('modo-caja');
   altoHeader();
   if (soloFol()) { S.tab = 'folios'; document.body.classList.add('modo-cancun'); go('folios'); altoHeader(); return; }
-  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'cajaef'];
+  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'cajaef'];
   if (MODT.includes(S.tab)) { const dest = S.tab; S.tab = 'pend'; document.body.classList.remove('modo-cancun'); abrirModulo(dest); if (S.tab !== dest) { S.tab = 'pend'; document.body.classList.remove('modo-cancun'); go('pend'); } }
   else { if (!tabs.some(t => t[0] === S.tab)) S.tab = 'pend'; go(S.tab); }
   // Historial del navegador: una entrada para Cheques y otra para Acumulado, así el botón "atrás" no saca de la app.
@@ -1290,6 +1290,67 @@ function acSemInfo(fri) { const [y, m, d] = fri.split('-').map(Number); const f 
   const t = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate())); const dn = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dn + 3); const w1 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); const num = 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
   const rg = lun.getUTCMonth() === dom.getUTCMonth() ? `${lun.getUTCDate()} al ${dom.getUTCDate()} ${dMes[dom.getUTCMonth()]}` : `${lun.getUTCDate()} ${dMes[lun.getUTCMonth()]} al ${dom.getUTCDate()} ${dMes[dom.getUTCMonth()]}`;
   return { num, rg, mes: fri.slice(0, 7) }; }
+/* ===================== REPORTE PLATÓN (reparto mensual de gastos de oficina por cargo) ===================== */
+const RP_CARGOS = [['JOCRIS', 5, 0.5], ['OMAR', 2, 0.25], ['EGBERT', 1, 0.125], ['RENE', 3, 0.125], ['ANGEL', 14, 0], ['MAQUINARIA', 11, 0]];
+const RP_COM = { '2026-01': 2470.8, '2026-02': 2842, '2026-03': 2494, '2026-04': 2494, '2026-05': 2552, '2026-06': 2494, '2026-07': 2552, '2026-08': 2494, '2026-09': 2494, '2026-10': 2494 };   // comisiones bancarias tomadas del archivo "reportes mensuales"
+const rpR = n => Math.round(Number(n || 0) * 100) / 100;
+async function viewRepPlaton() {
+  const tok = S.rpTok = (S.rpTok || 0) + 1;
+  const hoy = new Date(), tope = hoy.getFullYear() > 2026 ? 12 : hoy.getFullYear() < 2026 ? 1 : hoy.getMonth() + 1;
+  const meses = []; for (let m = 1; m <= tope; m++) meses.push('2026-' + String(m).padStart(2, '0'));
+  S.rp = S.rp || {}; if (!meses.includes(S.rp.mes)) S.rp.mes = meses.length > 1 ? meses[meses.length - 2] : meses[0];
+  $('#view').innerHTML = `<div class="pagehead"><h2>Reporte Platón</h2><span class="sub">Reporte mensual por cargo con folios, ingresos y reparto de gastos de oficina</span></div>
+  <div class="fo-bar"><label>Mes <select id="rpMes">${meses.map(m => `<option value="${m}" ${m === S.rp.mes ? 'selected' : ''}>${foMesTxt(m)}</option>`).join('')}</select></label></div><div id="rpBody"><div class="sk"></div><div class="sk"></div></div>`;
+  $('#rpMes').onchange = e => { S.rp.mes = e.target.value; viewRepPlaton(); };
+  try {
+    const [y, m] = S.rp.mes.split('-').map(Number); const ini = S.rp.mes + '-01', fin = m === 12 ? (y + 1) + '-01-01' : y + '-' + String(m + 1).padStart(2, '0') + '-01';
+    const ids = [4, ...RP_CARGOS.map(c => c[1])];
+    const [mov, ing, cm] = await Promise.all([
+      fetchAll(() => sb.from('platon_movimientos').select('cargo_id,folio,fecha,concepto,monto,total_pagar').eq('activo', true).eq('tipo', 'EGRESO').in('cargo_id', ids).gte('fecha', ini).lt('fecha', fin).order('folio')),
+      fetchAll(() => sb.from('ingresos').select('monto,categoria,cuenta').in('categoria', ['RENE', 'EGBERT', 'OMAR']).gte('fecha', ini).lt('fecha', fin)),
+      sb.from('platon_comisiones').select('mes,comision,impuestos').eq('mes', S.rp.mes).maybeSingle().then(r => r.error ? null : r.data, () => null)]);
+    if (S.tab !== 'repp' || tok !== S.rpTok) return;
+    const tot = r => Number(r.total_pagar != null ? r.total_pagar : r.monto || 0);
+    const ofi = rpR(mov.filter(r => Number(r.cargo_id) === 4).reduce((a, r) => a + tot(r), 0));
+    const com = cm ? Number(cm.comision || 0) : (RP_COM[S.rp.mes] || 0), imp = cm ? Number(cm.impuestos || 0) : 0;
+    const puede = editaIng();
+    const fil = RP_CARGOS.map(([n, id, p]) => {
+      const fo = mov.filter(r => Number(r.cargo_id) === id), dir = rpR(fo.reduce((a, r) => a + tot(r), 0));
+      const g = rpR(ofi * p), i = rpR(imp * p), c = rpR(com * p), ind = rpR(g + i + c);
+      const catIng = ({ RENE: 'RENE', EGBERT: 'EGBERT', OMAR: 'OMAR' })[n], ig = catIng ? rpR(ing.filter(r => r.categoria === catIng).reduce((a, r) => a + Number(r.monto || 0), 0)) : 0;
+      return { n, p, fo, dir, g, i, c, ind, egr: rpR(ind + dir), ig, dif: rpR(ig - ind - dir) };
+    });
+    const S2 = k => rpR(fil.reduce((a, x) => a + x[k], 0));
+    const pct = p => (p * 100).toLocaleString('es-MX', { maximumFractionDigits: 1 }) + '%';
+    const card = x => `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 8px;font-size:16px">${x.n} · ${foMesTxt(S.rp.mes)} <span class="mut sm">· ${pct(x.p)} de gastos de oficina</span></h3><div class="fo-tw"><table class="fo-t"><tbody>
+      <tr><td>GASTOS DE OFICINA</td><td class="r">${fmt(ofi)}</td><td class="r">${fmt(x.g)}</td></tr>
+      <tr><td>IMPUESTOS</td><td class="r">${fmt(imp)}</td><td class="r">${fmt(x.i)}</td></tr>
+      <tr><td>COMISIÓN BANCOS</td><td class="r">${fmt(com)}</td><td class="r">${fmt(x.c)}</td></tr>
+      <tr><td><b>TOTAL</b></td><td></td><td class="r"><b>${fmt(x.ind)}</b></td></tr>
+      <tr><td>INDIRECTOS</td><td class="r">${fmt(x.ind)}</td><td></td></tr>
+      <tr><td>DIRECTOS · ${x.fo.length} folio${x.fo.length === 1 ? '' : 's'}</td><td class="r">${fmt(x.dir)}</td><td></td></tr>
+      <tr><td>INGRESOS</td><td class="r">${fmt(x.ig)}</td><td></td></tr>
+      <tr><td><b>EGRESOS</b></td><td class="r"><b>${fmt(x.egr)}</b></td><td></td></tr>
+      <tr><td><b>DIFERENCIA</b></td><td class="r"><b style="color:${x.dif < 0 ? 'var(--bad)' : 'inherit'}">${fmt(x.dif)}</b></td><td></td></tr></tbody></table></div>
+      ${x.fo.length ? `<details style="margin-top:8px"><summary class="mut sm" style="cursor:pointer">Ver los ${x.fo.length} folios</summary><div class="fo-tw"><table class="fo-t"><thead><tr><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th></tr></thead><tbody>${x.fo.map(r => `<tr><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r">${fmt(tot(r))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`;
+    $('#rpBody').innerHTML = `<div class="card"><h3 style="margin:0 0 8px;font-size:16px">Gastos de oficina a repartir · ${foMesTxt(S.rp.mes)}</h3>
+      <div class="fo-bar" style="align-items:flex-end;gap:14px;flex-wrap:wrap"><div><div class="mut sm">Gastos de oficina (folios de Oficina)</div><b>${fmt(ofi)}</b></div>
+      <label>Comisión bancos<br><input id="rpCom" type="number" step="0.01" min="0" value="${com || ''}" ${puede ? '' : 'disabled'} style="width:150px"></label>
+      <label>Impuestos<br><input id="rpImp" type="number" step="0.01" min="0" value="${imp || ''}" ${puede ? '' : 'disabled'} style="width:150px"></label>
+      ${puede ? '<button class="btn gold sm" id="rpGuardar" type="button">Guardar</button>' : ''}</div>
+      <div class="mut sm" style="margin-top:8px">Reparto: Jocris 50% · Omar 25% · Egbert 12.5% · René 12.5%. Los folios de ingenieros se toman con 16%. La comisión de enero a octubre viene del archivo de reportes mensuales; a partir de noviembre se captura aquí.</div></div>
+      <div class="card" style="margin-top:12px;overflow:auto"><h3 style="margin:0 0 8px;font-size:16px">Resumen por cargo</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th class="r">%</th><th class="r">Indirectos</th><th class="r">Directos</th><th class="r">Egresos</th><th class="r">Ingresos</th><th class="r">Diferencia</th></tr></thead><tbody>${fil.map(x => `<tr><td>${x.n}</td><td class="r">${pct(x.p)}</td><td class="r">${fmt(x.ind)}</td><td class="r">${fmt(x.dir)}</td><td class="r">${fmt(x.egr)}</td><td class="r">${fmt(x.ig)}</td><td class="r"><b style="color:${x.dif < 0 ? 'var(--bad)' : 'inherit'}">${fmt(x.dif)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td><b>Total</b></td><td class="r"><b>${pct(fil.reduce((a, x) => a + x.p, 0))}</b></td><td class="r"><b>${fmt(S2('ind'))}</b></td><td class="r"><b>${fmt(S2('dir'))}</b></td><td class="r"><b>${fmt(S2('egr'))}</b></td><td class="r"><b>${fmt(S2('ig'))}</b></td><td class="r"><b>${fmt(S2('dif'))}</b></td></tr></tfoot></table></div></div>
+      ${fil.map(card).join('')}`;
+    const gb = $('#rpGuardar'); if (gb) gb.onclick = async () => {
+      const c = Number($('#rpCom').value || 0), i = Number($('#rpImp').value || 0);
+      if (!(c >= 0) || !(i >= 0)) return toast('Se requieren montos válidos.', 'bad');
+      const { error } = await sb.from('platon_comisiones').upsert({ mes: S.rp.mes, comision: c, impuestos: i }, { onConflict: 'mes' });
+      if (error) return toast('No se pudo guardar: ' + (error.message || 'se requiere habilitar la captura de comisiones.'), 'bad');
+      toast('Comisión guardada.', 'ok'); viewRepPlaton();
+    };
+  } catch (e) { $('#rpBody').innerHTML = `<div class="empty">No se pudo cargar el reporte. ${esc(e.message || '')}</div>`; }
+}
+
 /* ===================== HOJA SEMANAL (acumulado con el formato de la hoja impresa) ===================== */
 const HJ_RAYAS = ['OFICINA', 'JOCRIS', 'ANGEL', 'OMAR', 'EGBERT', 'RENE'];
 const HJ_GRP = ['OMAR', 'EGBERT', 'RENE', 'JOCRIS', 'ANGEL', 'OFICINA', 'MAQUINARIA', 'JCGP', 'CANCUN', 'ERICK', 'OTROS', 'CONTRATISTAS'];
@@ -1595,21 +1656,21 @@ function abrirModulo(m, desdeHist) {
   const B = document.body;
   if (m === 'cancun' && veCancun()) {   // Cancún: tercer módulo del selector de arriba (usa la misma pantalla de Cheques, sin pestañas)
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cancun'));
     go('cancun'); altoHeader(); return;
   }
   if (m === 'cajaef' && veCaja()) {   // Caja: efectivo semanal (cheques 4% y nómina contra el Acumulado); misma pantalla de Cheques, sin pestañas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cajaef'));
     go('cajaef'); altoHeader(); return;
   }
-  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss' || m === 'hoja') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
+  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss' || m === 'hoja' || m === 'repp') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun'); go(m); altoHeader(); return;
   }
   if (B.classList.contains('modo-cancun')) {
@@ -2026,7 +2087,7 @@ function go(tab) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'nuevo') S.F = null;
   { const b = $('#selbar'); if (b) b.classList.add('hidden'); }
-  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
+  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, repp: viewRepPlaton, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
   window.scrollTo(0, 0);
   refreshPendCount(); cargarAlertas(); selloActualiza();
 }
