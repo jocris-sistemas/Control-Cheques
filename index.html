@@ -1337,18 +1337,33 @@ async function viewHoja() {
     if (S.tab !== 'hoja' || tok !== S.hjTok) return;
     rows = hjOrdenar(rows);
     if (!cerrada) rows.push({ folio: '', grupo: 'CONTRATISTAS', concepto: 'CONTRATISTAS', importe: null });
-    const tot = rows.reduce((a, r) => a + Number(r.importe || 0), 0);
+    /* orden manual: se guarda en este dispositivo por semana; las filas nuevas se acomodan junto a la fila que les precede en el orden automático */
+    const cnt = {}; rows.forEach(r => { const k = [hjG(r.grupo), r.folio || '', r.importe == null ? '' : r.importe, r.concepto].join('|'); cnt[k] = (cnt[k] || 0) + 1; r._k = k + '#' + cnt[k]; });
+    const lsk = 'jc_hj_ord_' + fri; let saved = null; try { saved = JSON.parse(localStorage.getItem(lsk) || 'null'); } catch (e) { }
+    if (Array.isArray(saved) && saved.length) { const ix = new Map(saved.map((k, i) => [k, i])); const conoc = rows.filter(r => ix.has(r._k)).sort((x, y) => ix.get(x._k) - ix.get(y._k)); let prev = null; rows.forEach(r => { if (ix.has(r._k)) { prev = r; return; } const at = prev ? conoc.indexOf(prev) + 1 : 0; conoc.splice(at, 0, r); prev = r; }); rows = conoc; }
     const jue = hjIso(fri, -1), [jy, jm, jd] = jue.split('-').map(Number);
     const titulo = `SEMANA DEL ${jd} ${HJ_MES[jm - 1]} DEL ${jy}`;
-    const rr = rows.map(r => `<tr><td class="f">${esc(r.folio || '')}</td><td>${esc(r.concepto || '')}</td><td class="i">${r.importe == null ? '' : hjMoney(r.importe)}</td></tr>`).join('');
-    const tabla = `<table class="hj-t"><tbody><tr><td colspan="3" class="tt">${titulo}</td></tr><tr class="th"><td class="f">#&nbsp;DE FOLIO</td><td class="c">DEPARTAMENTO</td><td class="i c">IMPORTE</td></tr>${rr}<tr class="tz"><td></td><td>TOTALES</td><td class="i">${hjMoney(tot)}</td></tr></tbody></table>`;
-    const css = `.hj-w{background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:18px;overflow:auto}.hj-t{border-collapse:collapse;width:100%;font:600 13px Arial,Helvetica,sans-serif;text-transform:uppercase}.hj-t td{border:1px solid #222;padding:3px 8px}.hj-t .f{width:90px;text-align:right}.hj-t .i{width:130px;text-align:right}.hj-t .c{text-align:center}.hj-t .tt{text-align:center;height:34px}.hj-t .th td{height:30px}.hj-t .tz td{height:30px}`;
-    $('#hjBody').innerHTML = `<style>${css}</style><div class="fo-bar"><label>Semana <select id="hjSem">${fr.map(f => { const i = acSemInfo(f); return `<option value="${f}" ${f === fri ? 'selected' : ''}>Semana ${i.num} · ${i.rg}${f === friAct ? ' (en curso)' : ''}</option>`; }).join('')}</select></label> <button class="btn gold sm" id="hjPrint" style="margin-left:10px">Imprimir</button></div>
-      <div class="mut sm" style="margin:6px 2px 12px">${cerrada ? 'Semana registrada en el historial del Acumulado.' : 'Semana en curso: se arma con los folios de la libreta y de Cancún pagados en efectivo, sin cheques, nómina ni créditos. Contratistas y depósitos (Otros) se agregan al cerrar la semana.'}</div>
-      <div class="hj-w">${tabla}</div>`;
+    S.hj.edit = !!S.hj.edit; S.hj.sel = null;
+    const guardar = () => { try { localStorage.setItem(lsk, JSON.stringify(rows.map(r => r._k))); } catch (e) { } };
+    const tabla = (ed) => { const tot = rows.reduce((a, r) => a + Number(r.importe || 0), 0);
+      const rr = rows.map(r => `<tr${ed ? ` data-k="${esc(r._k)}" class="hj-r${S.hj.sel === r._k ? ' hj-sel' : ''}"` : ''}><td class="f">${esc(r.folio || '')}</td><td>${esc(r.concepto || '')}</td><td class="i">${r.importe == null ? '' : hjMoney(r.importe)}</td></tr>`).join('');
+      return `<table class="hj-t"><tbody><tr><td colspan="3" class="tt">${titulo}</td></tr><tr class="th"><td class="f">#&nbsp;DE FOLIO</td><td class="c">DEPARTAMENTO</td><td class="i c">IMPORTE</td></tr>${rr}<tr class="tz"><td></td><td>TOTALES</td><td class="i">${hjMoney(tot)}</td></tr></tbody></table>`; };
+    const css = `.hj-w{background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:18px;overflow:auto}.hj-t{border-collapse:collapse;width:100%;font:600 13px Arial,Helvetica,sans-serif;text-transform:uppercase}.hj-t td{border:1px solid #222;padding:3px 8px}.hj-t .f{width:90px;text-align:right}.hj-t .i{width:130px;text-align:right}.hj-t .c{text-align:center}.hj-t .tt{text-align:center;height:34px}.hj-t .th td{height:30px}.hj-t .tz td{height:30px}.hj-r{cursor:pointer}.hj-r.hj-sel td{background:#ffe9a8}.hj-tb{position:sticky;top:calc(var(--hh,61px) + 44px);z-index:15;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}`;
+    $('#hjBody').innerHTML = `<style>${css}</style><div class="fo-bar"><label>Semana <select id="hjSem">${fr.map(f => { const i = acSemInfo(f); return `<option value="${f}" ${f === fri ? 'selected' : ''}>Semana ${i.num} · ${i.rg}${f === friAct ? ' (en curso)' : ''}</option>`; }).join('')}</select></label> <button class="btn ghost sm" id="hjEdit"></button> <button class="btn gold sm" id="hjPrint">Imprimir</button></div>
+      <div class="mut sm" style="margin:6px 2px 12px">${cerrada ? 'Semana registrada en el historial del Acumulado.' : 'Semana en curso: se arma con los folios de la libreta y de Cancún pagados en efectivo, sin cheques, nómina ni créditos. Contratistas y depósitos (Otros) se agregan al cerrar la semana.'} El orden manual se guarda en este dispositivo.</div>
+      <div class="hj-tb" id="hjTb" style="display:none"><button class="btn gold sm" id="hjUp">▲ Subir</button><button class="btn gold sm" id="hjDn">▼ Bajar</button><button class="btn ghost sm" id="hjRst">Restablecer orden</button><span class="mut sm" id="hjHint">Seleccionar un renglón y usar Subir o Bajar.</span></div>
+      <div class="hj-w" id="hjW"></div>`;
+    const pinta = () => { $('#hjW').innerHTML = tabla(S.hj.edit); $('#hjTb').style.display = S.hj.edit ? 'flex' : 'none'; $('#hjEdit').textContent = S.hj.edit ? 'Terminar orden' : 'Ordenar renglones';
+      const i = rows.findIndex(r => r._k === S.hj.sel); $('#hjUp').disabled = i <= 0; $('#hjDn').disabled = i < 0 || i >= rows.length - 1; $('#hjHint').textContent = i < 0 ? 'Seleccionar un renglón y usar Subir o Bajar.' : 'Renglón seleccionado: ' + rows[i].concepto; };
+    const mover = d => { const i = rows.findIndex(r => r._k === S.hj.sel), j = i + d; if (i < 0 || j < 0 || j >= rows.length) return; const t = rows[i]; rows[i] = rows[j]; rows[j] = t; guardar(); pinta(); const el = document.querySelector('#hjW .hj-sel'); if (el) el.scrollIntoView({ block: 'nearest' }); };
+    pinta();
     $('#hjSem').onchange = e => { S.hj.fri = e.target.value; viewHoja(); };
+    $('#hjEdit').onclick = () => { S.hj.edit = !S.hj.edit; S.hj.sel = null; pinta(); };
+    $('#hjW').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; S.hj.sel = S.hj.sel === tr.dataset.k ? null : tr.dataset.k; pinta(); };
+    $('#hjUp').onclick = () => mover(-1); $('#hjDn').onclick = () => mover(1);
+    $('#hjRst').onclick = () => { try { localStorage.removeItem(lsk); } catch (e) { } viewHoja(); };
     $('#hjPrint').onclick = () => { const w = window.open('', '_blank'); if (!w) { toast('El navegador bloqueó la ventana de impresión.', 'err'); return; }
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title><style>${css}body{margin:16px;background:#fff}@page{size:letter;margin:12mm}</style></head><body>${tabla}</body></html>`); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); };
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title><style>${css}body{margin:16px;background:#fff}@page{size:letter;margin:12mm}</style></head><body>${tabla(false)}</body></html>`); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); };
   } catch (e) { $('#hjBody').innerHTML = `<div class="empty">No se pudo cargar la hoja semanal. ${esc(e.message || '')}</div>`; }
 }
 async function viewAcum() {
