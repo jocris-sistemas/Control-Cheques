@@ -574,6 +574,15 @@ html[data-est="compacto"] .cd-ben{font-size:14px!important}
 #palMenu button:hover,#palMenu button.on{background:#eef2f6}
 #palMenu i{display:inline-flex;gap:3px}#palMenu i b{width:14px;height:14px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.08)}
 @media(max-width:900px){#palBtn{left:auto;right:10px;top:70px;padding:3px 9px;font-size:11px}#palMenu{left:auto;right:10px;top:100px}}
+
+/* móvil: la barra de Finanzas se desliza dentro de sí misma y la página no se mueve de lado */
+html,body{max-width:100%;overflow-x:clip}
+.finsub{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;max-width:100vw;box-sizing:border-box}
+.finsub::-webkit-scrollbar{display:none}
+.finsub button{flex:none;white-space:nowrap}
+@media(max-width:900px){.finsub{justify-content:flex-start!important;gap:18px;padding:0 14px}}
+main#view,.fo-bar,.card{max-width:100%;box-sizing:border-box}
+.fo-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fo-bar select{max-width:100%;min-width:0!important}
 </style>
 </head>
 <body>
@@ -874,7 +883,7 @@ async function boot() {
   $('#app').innerHTML = '<div class="spin">Cargando…</div>';
   const tFirma = sb.from('firmas').select('imagen').maybeSingle().then(r => { S.firma = r && r.data ? r.data.imagen : null; }, () => { S.firma = null; });
   await Promise.all([loadCatalogs(), tFirma]);
-  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
+  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
   renderShell();
   if (!soloFol()) { refreshPendCount(); cargarAlertas(true); resincronizarPush(); }
   selloActualiza();
@@ -907,8 +916,8 @@ const soloFol = () => !!S.perfil?.solo_folios;   // usuario de Platón: solo cap
 const veFin = () => soloFol() || veCaja() || veIngresos() || veRentas();
 function syncFin() {
   const B = document.body; let m = 'cheques';
-  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss'].includes(S.tab)) m = S.tab;
-  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss'].includes(m);
+  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) m = S.tab;
+  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(m);
   document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.grp === 'fin' ? enFin : b.dataset.mod === m));
   const sb = document.getElementById('finSub');
   if (sb) { sb.classList.toggle('hidden', !enFin); sb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mod === m)); }
@@ -925,7 +934,7 @@ function renderShell() {
     ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
-  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Acumulado</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
+  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Hoja semanal</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Acumulado</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
   <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span>${k === 'pend' ? `<span class="badge hidden" id="bPend">0</span>` : ''}</button>`).join('')}</nav>
   <div id="alertaHuecos" class="hidden"></div>
   <main id="view"></main>
@@ -933,7 +942,7 @@ function renderShell() {
   document.body.classList.remove('modo-caja');
   altoHeader();
   if (soloFol()) { S.tab = 'folios'; document.body.classList.add('modo-cancun'); go('folios'); altoHeader(); return; }
-  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'cajaef'];
+  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'cajaef'];
   if (MODT.includes(S.tab)) { const dest = S.tab; S.tab = 'pend'; document.body.classList.remove('modo-cancun'); abrirModulo(dest); if (S.tab !== dest) { S.tab = 'pend'; document.body.classList.remove('modo-cancun'); go('pend'); } }
   else { if (!tabs.some(t => t[0] === S.tab)) S.tab = 'pend'; go(S.tab); }
   // Historial del navegador: una entrada para Cheques y otra para Acumulado, así el botón "atrás" no saca de la app.
@@ -1274,6 +1283,74 @@ function acSemInfo(fri) { const [y, m, d] = fri.split('-').map(Number); const f 
   const t = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate())); const dn = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dn + 3); const w1 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); const num = 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
   const rg = lun.getUTCMonth() === dom.getUTCMonth() ? `${lun.getUTCDate()} al ${dom.getUTCDate()} ${dMes[dom.getUTCMonth()]}` : `${lun.getUTCDate()} ${dMes[lun.getUTCMonth()]} al ${dom.getUTCDate()} ${dMes[dom.getUTCMonth()]}`;
   return { num, rg, mes: fri.slice(0, 7) }; }
+/* ===================== HOJA SEMANAL (acumulado con el formato de la hoja impresa) ===================== */
+const HJ_RAYAS = ['OFICINA', 'JOCRIS', 'ANGEL', 'OMAR', 'EGBERT', 'RENE'];
+const HJ_GRP = ['OMAR', 'EGBERT', 'RENE', 'JOCRIS', 'ANGEL', 'OFICINA', 'MAQUINARIA', 'JCGP', 'CANCUN', 'ERICK', 'OTROS', 'CONTRATISTAS'];
+const HJ_MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+const hjG = g => String(g || '').toUpperCase().replace(/^ING\.\s*/, '').trim();
+const hjNum = f => { const n = parseInt(String(f == null ? '' : f).replace(/\D/g, ''), 10); return isNaN(n) ? 0 : n; };
+const hjIso = (iso, dd) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + dd)); return t.toISOString().slice(0, 10); };
+const hjMoney = n => Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/* orden de la hoja: primero las rayas (Oficina, Jocris, Ángel, Omar, Egbert, René) y abajo todo lo demás por cargo; Cancún, Erick, Otros y Contratistas al final */
+function hjOrdenar(rows) {
+  const esR = r => hjG(r.grupo) !== 'CANCUN' && /\bRAYAS?\b/i.test(r.concepto || '');
+  const ix = (arr, g, def) => { const i = arr.indexOf(hjG(g)); return i < 0 ? def : i; };
+  return rows.slice().sort((a, b) => {
+    const ra = esR(a), rb = esR(b); if (ra !== rb) return ra ? -1 : 1;
+    const ga = ra ? ix(HJ_RAYAS, a.grupo, 99) : ix(HJ_GRP, a.grupo, 9.5), gb = rb ? ix(HJ_RAYAS, b.grupo, 99) : ix(HJ_GRP, b.grupo, 9.5);
+    if (ga !== gb) return ga - gb;
+    return (hjNum(a.folio) - hjNum(b.folio)) || ((a._o || 0) - (b._o || 0));
+  });
+}
+const hjConc = (g, c) => { let t = String(c || '').toUpperCase().trim().replace(/^MANTENIMIENTO\b/, 'MTTO'); if (/^RAYAS OBRA$/.test(t)) t = 'OBRA RAYA'; return 'FOLIO ' + g + ' ' + t; };
+/* semana abierta: se arma con los folios de la libreta y de Cancún pagados en efectivo (sin cheques, nómina ni créditos) */
+async function hjVivo(fri) {
+  const lun = hjIso(fri, -4), dom = hjIso(fri, 2);
+  const [p, cf, cn] = await Promise.all([
+    fetchAll(() => sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,concepto,monto,medio_pago,categoria').eq('activo', true).eq('tipo', 'EGRESO').gte('fecha', lun).lte('fecha', dom)),
+    fetchAll(() => sb.from('cheque_folios').select('id,cargo_id,folio_numero').eq('activo', true).gte('fecha', lun).lte('fecha', dom)),
+    cnF(fetchAll(() => sb.from('cancun_movimientos').select('id,folio,concepto,categoria,fecha,monto,pago').eq('tipo', 'EGRESO').gte('fecha', lun).lte('fecha', dom)))]);
+  const enCh = new Set((cf || []).map(f => f.cargo_id + '|' + String(f.folio_numero)));
+  const NO = ['NOMINA', 'CREDITOS', 'EFECTIVO', 'OBRA'];
+  const out = [];
+  (p || []).forEach((r, i) => { const g = hjG(cargoNombre(r.cargo_id)); if (NO.includes(g)) return; if (/^(NOMINA|CREDITO)$/i.test(r.categoria || '')) return;
+    if (r.medio_pago && String(r.medio_pago).toUpperCase() !== 'EFECTIVO') return; if (enCh.has(r.cargo_id + '|' + r.folio)) return;
+    out.push({ folio: r.folio, grupo: g, concepto: hjConc(g, r.concepto), importe: Number(r.monto || 0), _o: i }); });
+  (cn || []).forEach((r, i) => { if (String(r.pago || '').toUpperCase() !== 'EFECTIVO') return; const c = String(r.concepto || '').toUpperCase(), k = String(r.categoria || '').toUpperCase();
+    out.push({ folio: String(r.folio || '').replace(/^E/i, ''), grupo: 'CANCUN', concepto: 'FOLIO CANCUN ' + (k && !c.includes(k) ? k + ' ' : '') + c, importe: Number(r.monto || 0), _o: 1000 + i }); });
+  return out;
+}
+async function viewHoja() {
+  const tok = S.hjTok = (S.hjTok || 0) + 1;
+  const hoy = new Date(); const dow = (hoy.getDay() + 6) % 7; const friAct = isoD(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dow + 4));
+  $('#view').innerHTML = `<div class="pagehead"><h2>Hoja semanal</h2><span class="sub">Acumulado de la semana con el formato de la hoja impresa</span></div><div id="hjBody"><div class="sk"></div><div class="sk"></div></div>`;
+  try {
+    const { data: ws, error: ew } = await sb.from('caja_historial_semanal').select('semana').order('semana', { ascending: false }).limit(600);
+    if (ew) throw ew;
+    const fr = [...new Set([friAct, ...(ws || []).map(x => x.semana)])].sort().reverse().slice(0, 40);
+    S.hj = S.hj || {}; if (!S.hj.fri || !fr.includes(S.hj.fri)) S.hj.fri = friAct;
+    const fri = S.hj.fri;
+    const { data: h, error: eh } = await sb.from('caja_historial_semanal').select('folio,grupo,concepto,importe,orden').eq('semana', fri).gt('importe', 0).order('orden');
+    if (eh) throw eh;
+    const cerrada = !!(h && h.length);
+    let rows = cerrada ? h.map(r => ({ folio: String(r.folio || '').replace(/^E/i, ''), grupo: r.grupo, concepto: r.concepto, importe: Number(r.importe || 0), _o: r.orden })) : await hjVivo(fri);
+    if (S.tab !== 'hoja' || tok !== S.hjTok) return;
+    rows = hjOrdenar(rows);
+    if (!cerrada) rows.push({ folio: '', grupo: 'CONTRATISTAS', concepto: 'CONTRATISTAS', importe: null });
+    const tot = rows.reduce((a, r) => a + Number(r.importe || 0), 0);
+    const jue = hjIso(fri, -1), [jy, jm, jd] = jue.split('-').map(Number);
+    const titulo = `SEMANA DEL ${jd} ${HJ_MES[jm - 1]} DEL ${jy}`;
+    const rr = rows.map(r => `<tr><td class="f">${esc(r.folio || '')}</td><td>${esc(r.concepto || '')}</td><td class="i">${r.importe == null ? '' : hjMoney(r.importe)}</td></tr>`).join('');
+    const tabla = `<table class="hj-t"><tbody><tr><td colspan="3" class="tt">${titulo}</td></tr><tr class="th"><td class="f">#&nbsp;DE FOLIO</td><td class="c">DEPARTAMENTO</td><td class="i c">IMPORTE</td></tr>${rr}<tr class="tz"><td></td><td>TOTALES</td><td class="i">${hjMoney(tot)}</td></tr></tbody></table>`;
+    const css = `.hj-w{background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:18px;overflow:auto}.hj-t{border-collapse:collapse;width:100%;font:600 13px Arial,Helvetica,sans-serif;text-transform:uppercase}.hj-t td{border:1px solid #222;padding:3px 8px}.hj-t .f{width:90px;text-align:right}.hj-t .i{width:130px;text-align:right}.hj-t .c{text-align:center}.hj-t .tt{text-align:center;height:34px}.hj-t .th td{height:30px}.hj-t .tz td{height:30px}`;
+    $('#hjBody').innerHTML = `<style>${css}</style><div class="fo-bar"><label>Semana <select id="hjSem">${fr.map(f => { const i = acSemInfo(f); return `<option value="${f}" ${f === fri ? 'selected' : ''}>Semana ${i.num} · ${i.rg}${f === friAct ? ' (en curso)' : ''}</option>`; }).join('')}</select></label> <button class="btn gold sm" id="hjPrint" style="margin-left:10px">Imprimir</button></div>
+      <div class="mut sm" style="margin:6px 2px 12px">${cerrada ? 'Semana registrada en el historial del Acumulado.' : 'Semana en curso: se arma con los folios de la libreta y de Cancún pagados en efectivo, sin cheques, nómina ni créditos. Contratistas y depósitos (Otros) se agregan al cerrar la semana.'}</div>
+      <div class="hj-w">${tabla}</div>`;
+    $('#hjSem').onchange = e => { S.hj.fri = e.target.value; viewHoja(); };
+    $('#hjPrint').onclick = () => { const w = window.open('', '_blank'); if (!w) { toast('El navegador bloqueó la ventana de impresión.', 'err'); return; }
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title><style>${css}body{margin:16px;background:#fff}@page{size:letter;margin:12mm}</style></head><body>${tabla}</body></html>`); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); };
+  } catch (e) { $('#hjBody').innerHTML = `<div class="empty">No se pudo cargar la hoja semanal. ${esc(e.message || '')}</div>`; }
+}
 async function viewAcum() {
   const tok = S.acTok = (S.acTok || 0) + 1;
   const anioHoy = new Date().getFullYear(); S.ac = S.ac || { anio: anioHoy, sem: null, grupo: null, q: '' };
@@ -1447,6 +1524,13 @@ async function viewErick() {
     pinta(); $('#erQ').oninput = e => { S.er.q = e.target.value; pinta(); }; document.querySelectorAll('[data-erm]').forEach(b => b.onclick = () => { S.er.medio = b.dataset.erm; document.querySelectorAll('[data-erm]').forEach(x => x.classList.toggle('on', x === b)); pinta(); });
   } catch (e) { $('#erBody').innerHTML = `<div class="empty">No se pudo cargar Erick. ${esc(e.message || '')}</div>`; }
 }
+const nomChip = c => { const m = String(c.concepto || '').match(/^\s*N[OÓ]MINA\s*#?\s*(\d+)/i); return m ? ' <span class="fo-e ok" style="margin-left:6px">NÓMINA ' + m[1] + '</span>' : ''; };
+async function nominaVigente() {
+  const { data } = await sb.from('cheques').select('chequera_id,numero_cheque,concepto,fecha,estatus').ilike('concepto', 'NOMINA %').neq('estatus', 'cancelado').eq('oculto', false).gte('fecha', new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10)).order('fecha', { ascending: false });
+  const M = {}; (data || []).forEach(c => { const n = Number((String(c.concepto).match(/N[OÓ]MINA\s*#?\s*(\d+)/i) || [])[1]); if (!n) return; const k = chequeraNombre(c.chequera_id).replace(/\s*AFIRME.*/i, ''); if (!M[k] || n > M[k].n) M[k] = { n, fecha: c.fecha }; });
+  const ks = Object.keys(M).sort(); if (!ks.length) return '';
+  return `<div class="card" style="margin-bottom:10px;padding:10px 14px"><b>Nómina en curso</b> <span class="mut sm">último número capturado por chequera</span><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">${ks.map(k => `<span class="fo-e ok">${esc(k)} · ${M[k].n}</span>`).join('')}</div></div>`;
+}
 async function viewImss() {
   const tok = S.imTok = (S.imTok || 0) + 1;
   const hoy = new Date(); const ym = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -1489,21 +1573,21 @@ function abrirModulo(m, desdeHist) {
   const B = document.body;
   if (m === 'cancun' && veCancun()) {   // Cancún: tercer módulo del selector de arriba (usa la misma pantalla de Cheques, sin pestañas)
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cancun'));
     go('cancun'); altoHeader(); return;
   }
   if (m === 'cajaef' && veCaja()) {   // Caja: efectivo semanal (cheques 4% y nómina contra el Acumulado); misma pantalla de Cheques, sin pestañas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cajaef'));
     go('cajaef'); altoHeader(); return;
   }
-  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
+  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss' || m === 'hoja') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun'); go(m); altoHeader(); return;
   }
   if (B.classList.contains('modo-cancun')) {
@@ -1920,7 +2004,7 @@ function go(tab) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'nuevo') S.F = null;
   { const b = $('#selbar'); if (b) b.classList.add('hidden'); }
-  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
+  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
   window.scrollTo(0, 0);
   refreshPendCount(); cargarAlertas(); selloActualiza();
 }
@@ -1954,6 +2038,7 @@ async function viewPend() {
     const tot = data.reduce((a, c) => a + cents(c.monto), 0) / 100;
     const incompletos = data.filter(c => docsEstado(c).incompleto).length;
     const extra = [canc.length ? `${canc.length} cancelado${canc.length === 1 ? '' : 's'} por confirmar` : '', rech.length ? `${rech.length} rechazado${rech.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+    try { html += await nominaVigente(); } catch (e) { }
     html += `<div class="kpis3"><div class="kpi3"><div class="k">${esAdmin() ? 'Cheques por autorizar' : 'Cheques pendientes'}</div><div class="v">${data.length}</div>${extra ? `<div class="s">${extra}</div>` : ''}</div><div class="kpi3"><div class="k">Importe total</div><div class="v money">${fmt(tot)}</div></div><div class="kpi3"><div class="k">Con documentos incompletos</div><div class="v${incompletos ? ' warn' : ''}">${incompletos}</div><div class="s">Falta foto o folio</div></div></div>`;
   }
   if (!data.length && !canc.length) html += `<div class="card empty">${ICON.pend}<div>No hay cheques pendientes.</div></div>`;
@@ -2086,7 +2171,7 @@ function cardPend(c, rechazado = false) {
       <div class="money cd-monto">${fmt(c.monto)}</div>
     </div>
     <div class="cd-body">
-    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}</div>` : ''}
+    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}${nomChip(c)}</div>` : ''}
     ${alertas ? `<div class="alerts">${alertas}</div>` : ''}
     ${docsInd(c)}
     <details class="fol"><summary>${folResumen(fol, resumen)}</summary>
@@ -2641,7 +2726,7 @@ function cardHist(c) {
       <div class="money cd-monto">${fmt(c.monto)}</div>
     </div>
     <div class="cd-body">
-    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}</div>` : ''}
+    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}${nomChip(c)}</div>` : ''}
     <div class="alerts">${estadoChip(c)}${alertas}</div>
     ${hist || canc ? '' : docsInd(c)}
     ${fol.length ? `<details class="fol"><summary>${folResumen(fol, resumen)}</summary>
