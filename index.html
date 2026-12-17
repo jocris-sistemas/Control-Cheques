@@ -937,7 +937,7 @@ function renderShell() {
     ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
-  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Hoja semanal</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Acumulado</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
+  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Acumulado actual</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Historial de acumulados</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
   <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span>${k === 'pend' ? `<span class="badge hidden" id="bPend">0</span>` : ''}</button>`).join('')}</nav>
   <div id="alertaHuecos" class="hidden"></div>
   <main id="view"></main>
@@ -1326,7 +1326,7 @@ async function hjVivo(fri) {
 async function viewHoja() {
   const tok = S.hjTok = (S.hjTok || 0) + 1;
   const hoy = new Date(); const dow = (hoy.getDay() + 6) % 7; const friAct = isoD(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dow + 4));
-  $('#view').innerHTML = `<div class="pagehead"><h2>Hoja semanal</h2><span class="sub">Acumulado de la semana con el formato de la hoja impresa</span></div><div id="hjBody"><div class="sk"></div><div class="sk"></div></div>`;
+  $('#view').innerHTML = `<div class="pagehead"><h2>Acumulado actual</h2><span class="sub">Acumulado de la semana con el formato de la hoja impresa</span></div><div id="hjBody"><div class="sk"></div><div class="sk"></div></div>`;
   try {
     const { data: ws, error: ew } = await sb.from('caja_historial_semanal').select('semana').order('semana', { ascending: false }).limit(600);
     if (ew) throw ew;
@@ -1367,12 +1367,12 @@ async function viewHoja() {
     $('#hjRst').onclick = () => { try { localStorage.removeItem(lsk); } catch (e) { } viewHoja(); };
     $('#hjPrint').onclick = () => { const w = window.open('', '_blank'); if (!w) { toast('El navegador bloqueó la ventana de impresión.', 'err'); return; }
       w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title><style>${css}body{margin:16px;background:#fff}@page{size:letter;margin:12mm}</style></head><body>${tabla(false)}</body></html>`); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); };
-  } catch (e) { $('#hjBody').innerHTML = `<div class="empty">No se pudo cargar la hoja semanal. ${esc(e.message || '')}</div>`; }
+  } catch (e) { $('#hjBody').innerHTML = `<div class="empty">No se pudo cargar el acumulado actual. ${esc(e.message || '')}</div>`; }
 }
 async function viewAcum() {
   const tok = S.acTok = (S.acTok || 0) + 1;
   const anioHoy = new Date().getFullYear(); S.ac = S.ac || { anio: anioHoy, sem: null, grupo: null, q: '' };
-  $('#view').innerHTML = `<div class="pagehead"><h2>Acumulado</h2><span class="sub">Gastos semana tras semana</span></div>
+  $('#view').innerHTML = `<div class="pagehead"><h2>Historial de acumulados</h2><span class="sub">Gastos semana tras semana</span></div>
    <div class="fo-bar"><label>Año <select id="acAnio">${[anioHoy, anioHoy - 1, anioHoy - 2].map(a => `<option ${a === S.ac.anio ? 'selected' : ''}>${a}</option>`).join('')}</select></label> <button class="btn ghost sm" id="acFull" style="margin-left:10px">Abrir Acumulado completo</button></div>
    <div id="acBody"><div class="sk"></div><div class="sk"></div></div>`;
   $('#acAnio').onchange = e => { S.ac.anio = Number(e.target.value); S.ac.sem = null; viewAcum(); };
