@@ -2473,10 +2473,11 @@ function pintaIng() {
   const sum = a => a.reduce((s, r) => s + cents(r.monto), 0);
   const hayOtras = all.some(r => !esExcer(r));
   const sinC = all.filter(r => !r.categoria && esExcer(r));
-  const kp = (t, v, n, k, dg) => `<div class="kpi ingk${f.cat === k ? ' on' : ''}" data-ingcat="${k}" role="button" tabindex="0"><div class="mut sm">${t}</div><div class="big">${v}</div><div class="mut sm">${n}</div>${dg || ''}</div>`;
+  let kpi = 0; const totEx = sum(enMes.filter(esExcer)) || 1;
+  const kp = (t, v, n, k, dg, pc) => `<button type="button" class="fo-card ${f.cat === k ? 'sel' : ''}" data-ingcat="${k}" style="--c:${FO_COL[kpi++ % FO_COL.length]}"><span class="fo-n">${t}</span><b>${v}</b><span class="fo-s">${n}</span>${pc != null ? `<span class="fo-bar2"><i style="width:${pc}%"></i></span><span class="fo-s">${pc}% del total</span>` : ''}${dg || ''}</button>`;
   const enMesEx = enMes.filter(esExcer);
   const kpis = kp('Total Excer', fmt(sum(enMesEx) / 100), `${enMesEx.length} depósito${enMesEx.length === 1 ? '' : 's'}`, '') +
-    ING_CATS.map(([k, l]) => { const a = enMes.filter(r => r.categoria === k), o = a.filter(r => !esExcer(r)); return kp(l, fmt(sum(a) / 100), `${a.length} depósito${a.length === 1 ? '' : 's'}`, k, o.length ? `<div class="mut" style="font-size:11.5px;margin-top:3px;line-height:1.35">${desgCuentas(a).map(([c, v]) => `${esc(c)} <b>${fmtK(v / 100)}</b>`).join(' · ')}</div>` : ''); }).join('');
+    ING_CATS.map(([k, l]) => { const a = enMes.filter(r => r.categoria === k), o = a.filter(r => !esExcer(r)); return kp(l, fmt(sum(a) / 100), `${a.length} depósito${a.length === 1 ? '' : 's'}`, k, o.length ? `<span class="fo-s" style="line-height:1.35">${desgCuentas(a).map(([c, v]) => `${esc(c)} <b>${fmtK(v / 100)}</b>`).join(' · ')}</span>` : '', Math.round(sum(a.filter(esExcer)) / totEx * 100)); }).join('');
   const tr = meses.map(m => {
     const a = all.filter(r => String(r.fecha).slice(0, 7) === m);
     return `<tr data-ingmes="${m}" class="${f.mes === m ? 'on' : ''}"><td>${mesLbl(m)}</td>${ING_CATS.map(([k]) => `<td class="r">${fmtK(sum(a.filter(r => r.categoria === k)) / 100)}</td>`).join('')}<td class="r"><b>${fmtK(sum(a.filter(esExcer)) / 100)}</b></td></tr>`;
@@ -2486,7 +2487,7 @@ function pintaIng() {
     <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><b>Importar movimientos del banco</b><div class="mut sm">CSV de Afirme. Solo se agregan depósitos nuevos; los existentes se omiten.</div></div><button class="btn gold sm" id="ingImp">Importar CSV</button><input type="file" id="ingFile" accept=".csv,.txt,text/csv" class="hidden"></div>
     ${sinC.length ? `<div class="warnbox" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><b>${sinC.length} depósito${sinC.length === 1 ? '' : 's'} por clasificar</b> · ${fmt(sum(sinC) / 100)}</div><button class="btn gold sm" data-ingcat="NULL">Ver</button></div>` : ''}
     <div class="filters" style="margin:10px 0"><select id="ingMes" aria-label="Mes"><option value="">Todo 2026</option>${meses.map(m => `<option value="${m}" ${f.mes === m ? 'selected' : ''}>${mesLbl(m)}</option>`).join('')}</select><select id="ingCat" aria-label="Concepto"><option value="">Todos los conceptos</option>${ING_CATS.map(([k, l]) => `<option value="${k}" ${f.cat === k ? 'selected' : ''}>${l}</option>`).join('')}<option value="NULL" ${f.cat === 'NULL' ? 'selected' : ''}>Por clasificar</option></select><input id="ingQ" type="text" placeholder="Buscar pagador, concepto o monto" value="${esc(f.q)}"></div>
-    <div class="kpis k6">${kpis}</div>
+    <div class="fo-cards">${kpis}</div>
     <div class="card" style="overflow:auto"><h3 class="rh">Por mes</h3><table class="ingtbl"><thead><tr><th>Mes</th>${ING_CATS.map(([, l]) => `<th class="r">${l}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>${tr}</tbody><tfoot><tr><td><b>Total</b></td>${tot}<td class="r"><b>${fmtK(sum(all.filter(esExcer)) / 100)}</b></td></tr></tfoot></table>${hayOtras ? '<div class="mut sm" style="margin-top:6px">El Total corresponde solo a la cuenta Excer; los depósitos de otras cuentas (ITE) no se incluyen.</div>' : ''}</div>
     <div id="ingLista"></div>`;
   const B = $('#ingBody');
