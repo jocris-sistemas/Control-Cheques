@@ -813,6 +813,9 @@ const foliosActivos = c => (c.cheque_folios || []).filter(f => f.activo);
 // Si todos los folios son SIN FOLIO (sin cargo) no se muestra "1 folio": solo el resumen.
 const folResumen = (fol, resumen) => fol.length && fol.every(f => f.sin_folio) ? `<b>${resumen}</b>` : `<b>${fol.length} folio${fol.length === 1 ? '' : 's'}</b><span class="mut">${resumen ? ' · ' + resumen : ''}</span>`;
 const sumFolios = c => foliosActivos(c).reduce((a, f) => a + cents(f.monto), 0);
+/* los cheques cuyo concepto dice TRASPASO (fondeos) no llevan folio: no se marcan como «No cuadra» mientras no tengan folios */
+const esTraspaso = c => /TRASPASO/i.test(c.concepto || '') && !foliosActivos(c).length;
+const cuadraCh = c => sumFolios(c) === cents(c.monto) || esTraspaso(c);
 const archActivos = (c, tipo) => (c.archivos || []).filter(a => a.activo && (!tipo || a.tipo === tipo));
 
 /* ===================== NUMERO A LETRA ===================== */
@@ -2059,7 +2062,7 @@ async function viewPend() {
   if (!data.length && !canc.length) html += `<div class="card empty">${ICON.pend}<div>No hay cheques pendientes.</div></div>`;
   // Pendientes y cancelados por confirmar van juntos, por número de cheque del más viejo al más nuevo.
   const todos = data.concat(canc).sort((a, b) => (a.numero_cheque - b.numero_cheque) || (a.chequera_id - b.chequera_id));
-  const listos = esAdmin() ? data.filter(c => sumFolios(c) === cents(c.monto) && (archActivos(c, 'foto_cheque').length || c.sin_foto_motivo)).length : 0;
+  const listos = esAdmin() ? data.filter(c => cuadraCh(c) && (archActivos(c, 'foto_cheque').length || c.sin_foto_motivo)).length : 0;
   if (listos >= 2) html += `<div class="selrow"><button class="btn ghost sm" data-act="selall">Seleccionar los ${listos} cheques listos para autorizar</button></div>`;
   html += `<div class="cards">` + todos.map(c => c.estatus === 'cancelado' ? cardCancel(c) : cardPend(c)).join('') + `</div>`;
   if (rech.length) html += `<h3>Rechazados (pendientes de corrección)</h3><div class="cards">` + rech.map(c => cardPend(c, true)).join('') + `</div>`;
@@ -2168,7 +2171,7 @@ function docsInd(c) {
 function cardPend(c, rechazado = false) {
   const fol = foliosActivos(c); const fac = archActivos(c, 'factura').length;
   const sinFac = false; // la factura ya no es requisito para autorizar
-  const cuadra = sumFolios(c) === cents(c.monto);
+  const cuadra = cuadraCh(c);
   const hayFoto = archActivos(c, 'foto_cheque').length > 0;
   const okFoto = hayFoto || !!c.sin_foto_motivo;
   const alertas = [
@@ -2725,7 +2728,7 @@ async function loadList(reset) {
 function cardHist(c) {
   const fol = foliosActivos(c), hist = c.es_historial, canc = c.estatus === 'cancelado';
   const st = (c.estatus === 'autorizado' && c.cobrado) ? 'cobrado' : (hist && !canc ? 'hist' : c.estatus);
-  const cuadra = sumFolios(c) === cents(c.monto);
+  const cuadra = cuadraCh(c);
   const hayFoto = archActivos(c, 'foto_cheque').length > 0, fac = archActivos(c, 'factura').length;
   const alertas = hist || canc ? '' : [
     fol.length && !cuadra ? '<span class="chip rechazado">NO CUADRA</span>' : '',
@@ -2800,7 +2803,7 @@ async function openDetail(id) {
       }
     } catch (e) { /* el detalle de líneas es opcional */ }
     if (tk !== S.detTok) return;
-    const fol = foliosActivos(c); const cuadra = sumFolios(c) === cents(c.monto);
+    const fol = foliosActivos(c); const cuadra = cuadraCh(c);
     const arch = archActivos(c);
     const tipoTxt = { factura: 'Factura', folio: 'Folio', comprobante_cobro: 'Ticket / ficha de depósito', foto_cheque: 'Foto del cheque', otro: 'Otro' };
     const hist = c.es_historial;
