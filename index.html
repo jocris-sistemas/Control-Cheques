@@ -1066,6 +1066,7 @@ async function viewFolios() {
     const cids = [...new Set((fpg || []).map(x => x.cheque_id).filter(Boolean))], cmap = {};
     if (cids.length) { try { (await fetchAll(() => sb.from('cheques').select('id,numero_cheque,chequera_id').in('id', cids))).forEach(c => cmap[c.id] = c); } catch (e) { /* sin detalle de cheque */ } }
     if (soloFol()) for (let i = mov.length - 1; i >= 0; i--) if (![1, 2, 3].includes(Number(mov[i].cargo_id))) mov.splice(i, 1);
+    const cw = {}; try { const ch = await fetchAll(() => sb.from('caja_historial_semanal').select('semana,folio,grupo').gte('semana', ini).order('semana')); ch.forEach(h => { const k = String(h.grupo || '').toUpperCase() + '|' + String(h.folio || '').trim(); if (!cw[k]) cw[k] = h.semana; }); } catch (e) { /* sin historial de caja */ }
     const fpm = {}; (fpg || []).forEach(x => { const o = fpm[x.movimiento_id] = fpm[x.movimiento_id] || { monto: 0, med: new Set() }; o.monto += Number(x.monto || 0); const ck = x.cheque_id && cmap[x.cheque_id], sm = x.semana || x.fecha_pago; o.med.add(x.medio === 'CHEQUE' ? (ck ? 'Cheque ' + ck.numero_cheque + ' · ' + chequeraNombre(ck.chequera_id) : 'Cheque') : 'Efectivo' + (sm ? ' · semana del ' + fdate(sm) : '')); });
     const nom = {}; (cg.data || []).forEach(c => nom[c.id] = c.nombre);
     const pag = {}; (cf || []).forEach(f => { const c = f.cheques; if (!c || ['cancelado', 'rechazado'].includes(c.estatus) || f.folio_numero == null) return; const k = f.cargo_id + '|' + String(f.folio_numero).trim().replace(/\s*-?\s*[A-Za-z]$/, ''); /* 419-B, 419 B o 419B suman al folio 419 */ (pag[k] = pag[k] || []).push({ n: c.numero_cheque, ch: chequeraNombre(c.chequera_id), monto: Number(f.monto || 0), cob: !!c.cobrado, cn: c.concepto }); });
@@ -1073,6 +1074,8 @@ async function viewFolios() {
       if (!pg.length && r.medio_pago) { pagado = tot; medio = (r.medio_pago === 'CHEQUE' ? 'Cheque ' + (r.numero_cheque || '') : 'Efectivo'); }
       const mo = Number(r.monto || 0), obj = (tot - mo > 0.005) ? mo : tot; /* con 16% a ingenieros solo se paga la base */
       const fp = fpm[r.id]; if (fp && !nomi) { pagado = fp.monto; medio = Array.from(fp.med).join(' + '); }
+      { const sw = cw[String(nom[r.cargo_id] || '').toUpperCase() + '|' + String(r.folio).trim()]; if (sw && !/semana/.test(medio)) medio = /Efectivo/.test(medio) ? medio.replace(/Efectivo(?! ·)/, 'Efectivo · semana del ' + fdate(sw)) : (medio ? medio + ' + ' : '') + 'Efectivo · semana del ' + fdate(sw); }
+      if (!soloFol() && /Efectivo/.test(medio) && !/semana/.test(medio)) medio = medio.replace(/Efectivo/, 'Efectivo · sin semana en Caja');
       const est = pagado >= obj - 0.01 ? 'Pagado' : pagado > 0.005 ? 'Parcial' : 'Sin pagar'; const inf16 = /INFONAVIT/i.test(r.concepto || '') && tot - mo > 0.005; /* Infonavit con 16% aparte: se paga el monto y el 16% va aparte */ const sin = pagado > 0.005 ? pagado : obj; return { ...r, tot, obj, pagado, medio, est, nomi, inf16, sin, nn: (Number(r.cargo_id) === 17 ? ((pg.map(x => (String(x.cn || '').match(/N[OÓ]MINA\s*#?\s*(\d+)/i) || [])[1]).find(Boolean)) || '') : ''), cargo: nom[r.cargo_id] || '—' }; });
     if (soloFol()) {   // usuario de Platón: solo folio, fecha, concepto y total de René, Egbert y Omar (sin tarjetas, 16% ni estado de pago)
       const sf = S.fo.sf = S.fo.sf || 'todos'; const NM = { 1: 'ING. EGBERT', 2: 'ING. OMAR', 3: 'ING. RENE' };
@@ -1082,14 +1085,13 @@ async function viewFolios() {
       if (S.tab !== 'folios' || tok !== S.foTok) return;
       const AR = {}; ar.forEach(a => (AR[a.mov_id] = AR[a.mov_id] || []).push(a)); S.fo.AR = AR;
       const celdaArch = r => { const a = AR[r.id] || [], fi = a.some(x => x.tipo === 'FIRMADO'), ot = a.length > 0;
-        return `<span class="chip ${fi ? 'cobrado' : ot ? 'warn' : ''}">${fi ? 'Firmado' : ot ? 'Sin firmar' : 'Sin archivo'}</span> <button class="btn ghost sm" data-fprint="${r.id}" type="button">Imprimir</button> <button class="btn ghost sm" data-fsub="${r.id}" type="button">Subir firmado</button>`; };
+        return `<span class="chip ${fi ? 'cobrado' : ot ? 'warn' : ''}">${fi ? 'Firmado' : ot ? 'Sin firmar' : 'Sin archivo'}</span> <button class="btn ghost sm" data-fprint="${r.id}" type="button">Imprimir</button>`; };
       $('#foBody').innerHTML = `<div class="fo-bar" style="margin:0 0 10px">${[['todos', 'Todos'], [3, 'René'], [1, 'Egbert'], [2, 'Omar']].map(([k, l]) => `<button class="btn ${String(k) === String(sf) ? 'gold' : 'ghost'}" data-sf="${k}" type="button">${l}</button>`).join('')}</div>
         <div class="card fo-det"><h3>${sf === 'todos' ? 'Folios' : esc(NM[sf])} · ${foMesTxt(S.fo.mes)}</h3>${ord.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th>Folio</th><th>Fecha</th><th>Concepto</th><th class="r">Total</th><th>Archivo</th></tr></thead><tbody>${ord.map(r => `<tr><td>${esc(NM[r.cargo_id] || '')}</td><td>${esc(r.folio)}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto || '')}</td><td class="r"><b>${fmt(r.monto)}</b></td><td style="white-space:nowrap">${celdaArch(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Sin folios en este mes.</div>'}</div>
-        <div class="mut sm" style="margin-top:8px">Imprimir el folio, firmarlo, escanearlo y subir el archivo firmado. Cada archivo queda guardado y se adjunta al cheque con el que se pague.</div>`;
+        <div class="mut sm" style="margin-top:8px">El folio firmado se carga desde el registro del folio. Cada archivo queda guardado y se adjunta al cheque con el que se pague.</div>`;
       $('#foBody').onclick = e => {
         const b = e.target.closest('[data-sf]'); if (b) { S.fo.sf = b.dataset.sf; return viewFolios(); }
         const pr = e.target.closest('[data-fprint]'); if (pr) { const m = rows.find(x => String(x.id) === pr.dataset.fprint); if (m) folioPlatonImprimir(m, AR[m.id] || []); return; }
-        const su = e.target.closest('[data-fsub]'); if (su) { const m = rows.find(x => String(x.id) === su.dataset.fsub); if (!m) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/*'; inp.onchange = () => { const f = inp.files[0]; if (f) folioPlatonFirmado(m, f); }; inp.click(); }
       };
       return;
     }
@@ -1204,7 +1206,7 @@ async function viewBalance() {
       else if (/SEGURO SOCIAL|^IMSS/i.test(r.concepto || '')) { const sb2 = Math.round(tp / 1.16 * 100) / 100; g = tp; ex = { sub: sb2, iva: Math.round((tp - sb2) * 100) / 100, tot: tp }; }
       else { g = tp; ex = null; }
       add(ren(cgN[r.cargo_id] || 'SIN CARGO'), r, String(r.fecha).slice(0, 7), g, '', ex); });
-    erC.R.forEach(r => add('ERICK Y OBRA', r, cur, r.monto, (r.medio === 'cheque' ? 'Cheque ' + r.cheque + (r.benef ? ' · ' + r.benef : '') : 'Efectivo · ' + (r.nota || '')))); erP.R.forEach(r => add('ERICK Y OBRA', r, prevM, r.monto, ''));
+    erC.R.forEach(r => add(r.medio === 'cheque' ? 'OBRA (CHEQUES)' : 'OBRA (EFECTIVO)', r, cur, r.monto, (r.medio === 'cheque' ? 'Cheque ' + r.cheque + (r.benef ? ' · ' + r.benef : '') : 'Efectivo · ' + (r.nota || '')))); erP.R.forEach(r => add(r.medio === 'cheque' ? 'OBRA (CHEQUES)' : 'OBRA (EFECTIVO)', r, prevM, r.monto, ''));
     /* IMSS: los folios de IMSS de cada cargo ya cuentan; de los cheques solo suman el IMSS pendiente de agosto, el impuesto sobre nómina y el sobrante (cheques de IMSS menos folios) */
     const U = x => String(x || '').toUpperCase();
     const chI = (chs || []).filter(c => !['cancelado', 'rechazado'].includes(c.estatus) && !(c.cheque_folios || []).some(f => f.activo && ![9, 16].includes(f.cargo_id)));
@@ -1564,13 +1566,13 @@ async function viewImss() {
       sb.from('platon_movimientos').select('id,cargo_id,folio,fecha,monto,concepto,nota').eq('activo', true).eq('categoria', 'IMSS').gte('fecha', ini).lt('fecha', fin).order('cargo_id').order('folio')]);
     if (c.error) throw c.error; if (f.error) throw f.error;
     if (S.tab !== 'imss' || tok !== S.imTok) return;
-    const C = c.data || [], F = f.data || [];
+    const C = c.data || [], F = (f.data || []).filter(r => /IMSS|SEGURO SOCIAL/i.test(r.concepto || '') && !/MODALIDAD/i.test(r.concepto || ''));   // solo folios del IMSS (sin Modalidad 40)
     const tc = C.reduce((a, r) => a + cents(r.monto), 0) / 100, tf = F.reduce((a, r) => a + cents(r.monto), 0) / 100, dif = Math.round((tc - tf) * 100) / 100;
     $('#imBody').innerHTML = `<div class="ba-k"><div class="card"><div class="mut sm">Cheques de IMSS · ${foMesTxt(S.im.mes)}</div><div class="ba-v">${fmt(tc)}</div><div class="mut sm">${C.length} cheques</div></div>
       <div class="card"><div class="mut sm">Folios de IMSS</div><div class="ba-v">${fmt(tf)}</div><div class="mut sm">${F.length} folios</div></div>
       <div class="card"><div class="mut sm">Diferencia (cheques − folios)</div><div class="ba-v">${fmt(dif)}</div><div class="mut sm">${dif === 0 ? 'Cuadra' : dif > 0 ? 'Sobrante sin folio' : 'Folios mayores a los cheques'}</div></div></div>
      <div class="card"><h3 style="margin:0 0 8px;font-size:16px">Cheques</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Fecha</th><th>Chequera</th><th>Cheque</th><th>Concepto</th><th>Estatus</th><th class="r">Monto</th></tr></thead><tbody>${C.length ? C.map(r => `<tr><td>${fdate(r.fecha)}</td><td>${esc(chequeraNombre(r.chequera_id))}</td><td>${esc(r.numero_cheque)}</td><td>${esc(r.concepto || '')}</td><td>${r.cobrado ? 'Cobrado' : esc(r.estatus)}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('') : '<tr><td colspan="6" class="mut">Sin cheques de IMSS en el mes.</td></tr>'}</tbody><tfoot><tr><td colspan="5"><b>Total</b></td><td class="r"><b>${fmt(tc)}</b></td></tr></tfoot></table></div></div>
-     <div class="card" style="margin-top:12px"><h3 style="margin:0 0 8px;font-size:16px">Folios</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Fecha</th><th>Cargo</th><th>Folio</th><th>Concepto</th><th class="r">Monto</th></tr></thead><tbody>${F.length ? F.map(r => `<tr><td>${fdate(r.fecha)}</td><td>${esc(cargoNombre(r.cargo_id))}</td><td>${esc(r.folio)}</td><td>${esc(r.concepto || '')}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('') : '<tr><td colspan="5" class="mut">Sin folios de IMSS en el mes.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="r"><b>${fmt(tf)}</b></td></tr></tfoot></table></div></div>
+     <div class="card" style="margin-top:12px"><h3 style="margin:0 0 8px;font-size:16px">Folios</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Fecha</th><th>Cargo</th><th>Folio</th><th>Concepto</th><th class="r">Monto</th></tr></thead><tbody>${F.length ? F.map(r => `<tr><td>${fdate(r.fecha)}</td><td>${esc(cargoNombre(r.cargo_id))}</td><td>${esc(r.folio)}</td><td>${'INSTITUTO MEXICANO DEL SEGURO SOCIAL'}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('') : '<tr><td colspan="5" class="mut">Sin folios de IMSS en el mes.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="r"><b>${fmt(tf)}</b></td></tr></tfoot></table></div></div>
      <div class="mut sm" style="margin:10px 2px">El cheque de IMSS de un mes paga el IMSS del mes anterior. Los cheques cancelados no se incluyen.</div>`;
   } catch (e) { $('#imBody').innerHTML = `<div class="empty">No se pudo cargar IMSS. ${esc(e.message || '')}</div>`; }
 }
@@ -2056,7 +2058,6 @@ async function viewPend() {
     const tot = data.reduce((a, c) => a + cents(c.monto), 0) / 100;
     const incompletos = data.filter(c => docsEstado(c).incompleto).length;
     const extra = [canc.length ? `${canc.length} cancelado${canc.length === 1 ? '' : 's'} por confirmar` : '', rech.length ? `${rech.length} rechazado${rech.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
-    try { html += await nominaVigente(); } catch (e) { }
     html += `<div class="kpis3"><div class="kpi3"><div class="k">${esAdmin() ? 'Cheques por autorizar' : 'Cheques pendientes'}</div><div class="v">${data.length}</div>${extra ? `<div class="s">${extra}</div>` : ''}</div><div class="kpi3"><div class="k">Importe total</div><div class="v money">${fmt(tot)}</div></div><div class="kpi3"><div class="k">Con documentos incompletos</div><div class="v${incompletos ? ' warn' : ''}">${incompletos}</div><div class="s">Falta foto o folio</div></div></div>`;
   }
   if (!data.length && !canc.length) html += `<div class="card empty">${ICON.pend}<div>No hay cheques pendientes.</div></div>`;
@@ -2184,12 +2185,12 @@ function cardPend(c, rechazado = false) {
     <div class="cd-top">
       <div class="grow cd-id">
         <div class="cd-ben">${esc(c.beneficiario)}</div>
-        <div class="cd-sub"><span class="cd-num">Cheque ${c.numero_cheque}</span> · ${esc(chequeraNombre(c.chequera_id))} · ${fdate(c.fecha)}</div>
+        <div class="cd-sub"><span class="cd-num">Cheque ${c.numero_cheque}</span>${nomChip(c)} · ${esc(chequeraNombre(c.chequera_id))} · ${fdate(c.fecha)}</div>
       </div>
       <div class="money cd-monto">${fmt(c.monto)}</div>
     </div>
     <div class="cd-body">
-    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}${nomChip(c)}</div>` : ''}
+    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}</div>` : ''}
     ${alertas ? `<div class="alerts">${alertas}</div>` : ''}
     ${docsInd(c)}
     <details class="fol"><summary>${folResumen(fol, resumen)}</summary>
@@ -2739,12 +2740,12 @@ function cardHist(c) {
     <div class="cd-top">
       <div class="grow cd-id">
         <div class="cd-ben">${esc(c.beneficiario)}</div>
-        <div class="cd-sub"><span class="cd-num">Cheque ${c.numero_cheque}</span> · ${esc(chequeraNombre(c.chequera_id))} · ${fdate(c.fecha)}</div>
+        <div class="cd-sub"><span class="cd-num">Cheque ${c.numero_cheque}</span>${nomChip(c)} · ${esc(chequeraNombre(c.chequera_id))} · ${fdate(c.fecha)}</div>
       </div>
       <div class="money cd-monto">${fmt(c.monto)}</div>
     </div>
     <div class="cd-body">
-    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}${nomChip(c)}</div>` : ''}
+    ${c.concepto ? `<div class="cd-con">${esc(c.concepto)}</div>` : ''}
     <div class="alerts">${estadoChip(c)}${alertas}</div>
     ${hist || canc ? '' : docsInd(c)}
     ${fol.length ? `<details class="fol"><summary>${folResumen(fol, resumen)}</summary>
