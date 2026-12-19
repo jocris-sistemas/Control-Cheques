@@ -534,6 +534,7 @@ html[data-est="compacto"] .cd-ben{font-size:14px!important}
 .fo-card{display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--card);border:2px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:var(--ink)}
 .fo-card.sel{border-color:var(--c);box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .fo-n{font-weight:700;font-size:13px;color:var(--mut);letter-spacing:.3px}.fo-card b{font-size:22px}.fo-s{font-size:12.5px;color:var(--mut)}
+.fo-hueco,.fo-vacio{display:none}@media(min-width:1500px){.fo-f1,.fo-f2{grid-template-columns:repeat(7,minmax(0,1fr))}.fo-f2 .fo-hueco,.fo-f2 .fo-vacio{display:block}}
 .fo-dual{display:grid;grid-template-columns:1fr 1fr;margin:2px 0 3px;border-top:1px solid var(--line);padding-top:7px}
 .fo-dual>span{display:flex;flex-direction:column;gap:1px}
 .fo-dual>span+span{border-left:1px solid var(--line);padding-left:10px}
@@ -1108,11 +1109,18 @@ async function viewFolios() {
       };
       return;
     }
-    const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, cob: 0, sin: 0, n: 0 }; g.tot += r.tot; g.cob += r.pagado > 0.005 ? r.pagado : 0; g.sin += r.sin; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
+    const gr = {}; rows.forEach(r => { const g = gr[r.cargo_id] = gr[r.cargo_id] || { id: r.cargo_id, nombre: ({ NOMINA: 'NOMINA - CHEQUES', EFECTIVO: 'CONTRATISTAS' })[String(r.cargo).toUpperCase()] || r.cargo, tot: 0, obj: 0, pag: 0, cob: 0, sin: 0, n: 0 }; g.tot += r.tot; g.cob += r.pagado > 0.005 ? r.pagado : 0; if (Number(r.cargo_id) === 13) { if (String(r.id).startsWith('ob')) g.ch = (g.ch || 0) + Number(r.pagado || 0); else g.ef = (g.ef || 0) + Number(r.pagado || 0); } g.sin += r.sin; g.obj += r.obj; g.pag += Math.min(r.pagado, r.obj); g.n++; });
     const foFin = g => Number(g.id) === 18 ? 2 : Number(g.id) === 17 ? 3 : 0; /* contratistas y nómina siempre al final */
-    const lista = Object.values(gr).sort((a, b) => (foFin(a) - foFin(b)) || (b.tot - a.tot));
+    const FO_ORD = [5, 4, 11, 14, 7, 8, 13, 3, 1, 2, 18, 17, 22], foPos = g => { const k = FO_ORD.indexOf(Number(g.id)); return k < 0 ? 50 : k; };
+    const lista = Object.values(gr).sort((a, b) => (foPos(a) - foPos(b)) || (b.tot - a.tot));
     if (S.fo.cargo !== 'todos' && !lista.some(g => g.id === S.fo.cargo)) S.fo.cargo = lista[0]?.id ?? null;
-    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-bar" style="margin:0 0 10px"><button class="btn ${S.fo.cargo === 'todos' ? 'gold' : 'ghost'}" id="foTodos" type="button">Ver mes completo</button></div><div class="fo-cards">${lista.map((g, i) => `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt([17, 18].includes(Number(g.id)) ? g.tot : g.cob)}</b>${[1, 2, 3].includes(Number(g.id)) ? `<span class="fo-dual"><span><em>Sin 16%</em><i>${fmt(g.sin)}</i></span><span><em>Con 16%</em><i>${fmt(g.tot)}</i></span></span>` : ''}<span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.obj ? Math.round(g.pag / g.obj * 100) : 0}%"></i></span><span class="fo-s">${[17, 18].includes(Number(g.id)) ? 'Cobrado' : 'Pagado'} ${g.obj ? Math.round(g.pag / g.obj * 100) : 0}% · ${[17, 18].includes(Number(g.id)) ? 'No cobrado' : 'Pendiente'} ${fmt(g.obj - g.pag)}</span></button>`).join('')}</div>
+    const body = !lista.length ? '<div class="empty">Sin folios en este mes.</div>' : `<div class="fo-bar" style="margin:0 0 10px"><button class="btn ${S.fo.cargo === 'todos' ? 'gold' : 'ghost'}" id="foTodos" type="button">Ver mes completo</button></div>${(() => {
+      const TOP = [5, 4, 11, 14, 7, 8, 13], IZQ = [3, 1, 2], DER = [18, 17, 22], porId = id => lista.find(g => Number(g.id) === id);
+      const card = g => { const i = lista.indexOf(g); return `<button class="fo-card ${g.id === S.fo.cargo ? 'sel' : ''}" data-fo="${g.id}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${esc(g.nombre)}</span><b>${fmt([17, 18].includes(Number(g.id)) ? g.tot : g.cob)}</b>${[1, 2, 3].includes(Number(g.id)) ? `<span class="fo-dual"><span><em>Sin 16%</em><i>${fmt(g.sin)}</i></span><span><em>Con 16%</em><i>${fmt(g.tot)}</i></span></span>` : Number(g.id) === 13 ? `<span class="fo-dual"><span><em>Cheques</em><i>${fmt(g.ch || 0)}</i></span><span><em>Efectivo</em><i>${fmt(g.ef || 0)}</i></span></span>` : ''}<span class="fo-s">${g.n} folios</span><span class="fo-bar2"><i style="width:${g.obj ? Math.round(g.pag / g.obj * 100) : 0}%"></i></span><span class="fo-s">${[17, 18].includes(Number(g.id)) ? 'Cobrado' : 'Pagado'} ${g.obj ? Math.round(g.pag / g.obj * 100) : 0}% · ${[17, 18].includes(Number(g.id)) ? 'No cobrado' : 'Pendiente'} ${fmt(g.obj - g.pag)}</span></button>`; };
+      const slot = id => { const g = porId(id); return g ? card(g) : '<span class="fo-vacio"></span>'; };
+      const otros = lista.filter(g => ![...TOP, ...IZQ, ...DER].includes(Number(g.id)));
+      return `<div class="fo-cards fo-f1">${TOP.map(porId).filter(Boolean).map(card).join('')}${otros.map(card).join('')}</div><div class="fo-cards fo-f2">${IZQ.map(slot).join('')}<span class="fo-hueco"></span>${DER.map(slot).join('')}</div>`; })()}
+
       <div id="foDet"></div>`;
     $('#foBody').innerHTML = body;
     const puedeIva = !soloFol() && ['administrador', 'capturista', 'contador'].includes(S.perfil && S.perfil.rol), ivaBox = r => (String(r.id).startsWith('ob') || [8, 17, 18].includes(Number(r.cargo_id)) ? '' : `<input type="checkbox" class="fo-iva" data-iva="${r.id}" title="Lleva IVA (16%)" ${Number(r.pct_extra) > 0 ? 'checked' : ''} ${puedeIva ? '' : 'disabled'}> `);
