@@ -1496,10 +1496,12 @@ const cfClas = r => { const c = String(r.concepto || '').toUpperCase().trim(); c
   return { p, sueldo: p.t === 'aseo' ? true : rayas }; };
 const cnF = pr => pr.then(a => (a || []).filter(r => !/ANUL|DUP|CANCEL/i.test(r.folio || '') && !/^\s*CANCELADO\s*$/i.test(r.concepto || '')));
 function cfPersonaHtml(rows, ms, cur) {
-  const prev = ms[ms.length - 2]; const P = {}; CF_PERS.forEach(x => { P[x.n] = {}; ms.forEach(k => P[x.n][k] = { s: 0, o: 0, rows: [] }); });
+  const prev = ms[ms.length - 2] || ms[0]; const P = {}; CF_PERS.forEach(x => { P[x.n] = {}; ms.forEach(k => P[x.n][k] = { s: 0, o: 0, rows: [] }); });
   const admin = []; (rows || []).forEach(r => { const k = String(r.fecha).slice(0, 7); if (!ms.includes(k)) return;
-    if (/^MANTENIMIENTO ADMINISTRATIVO/i.test(r.concepto || '')) { if (k === cur) admin.push(r); return; }
+    if (/^MANTENIMIENTO ADMINISTRATIVO/i.test(r.concepto || '')) { if (k === cur && cur !== 'ANIO') admin.push(r); return; }
     const c = cfClas(r); if (!c) return; const o = P[c.p.n][k]; o[c.sueldo ? 's' : 'o'] += Number(r.monto || 0); o.rows.push(Object.assign({ _s: c.sueldo }, r)); });
+  if (cur === 'ANIO') CF_PERS.forEach(x => { const o = { s: 0, o: 0, rows: [] }; ms.forEach(k => { o.s += P[x.n][k].s; o.o += P[x.n][k].o; o.rows.push(...P[x.n][k].rows); }); P[x.n].ANIO = o; });
+  const curL = cur === 'ANIO' ? 'Todo ' + ms[0].slice(0, 4) : foMesTxt(cur);
   const v = 'detalle'; const tipoT = t => t === 'aseo' ? 'Limpieza y mantenimiento' : 'Rayas';
   const tabs = '';
   const sumS = CF_PERS.reduce((a, x) => a + P[x.n][cur].s, 0), sumO = CF_PERS.reduce((a, x) => a + P[x.n][cur].o, 0), sumP = CF_PERS.reduce((a, x) => a + P[x.n][prev].s, 0);
@@ -1514,8 +1516,8 @@ function cfPersonaHtml(rows, ms, cur) {
     body = tb('Sueldos por mes', 's') + tb('Mantenimientos y otros por mes (no sueldo)', 'o') + nota;
   } else {
     if (!CF_PERS.some(x => x.n === S.cf.psel)) S.cf.psel = CF_PERS[0].n; const o = P[S.cf.psel][cur]; const fs = o.rows.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-    body = `<div class="fo-cards">${CF_PERS.map((x, i) => `<button class="fo-card ${x.n === S.cf.psel ? 'sel' : ''}" data-cfp="${x.n}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${x.n}</span><b>${fmt(P[x.n][cur].s)}</b><span class="fo-s">sueldo${P[x.n][cur].o ? ' · mtto. ' + fmt(P[x.n][cur].o) : ''}</span></button>`).join('')}</div>
-     <div class="card" style="margin-top:12px"><h3 class="ba-h">${S.cf.psel} · ${foMesTxt(cur)}</h3>${fs.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Folio</th><th>Fecha</th><th>Villa</th><th>Concepto</th><th>Detalle</th><th>Distribución</th><th>Clasificación</th><th class="r">Monto</th></tr></thead><tbody>${fs.map(r => `<tr><td>${esc(r.folio || '')}</td><td>${fdate(r.fecha)}</td><td>${esc(r.villa || '')}</td><td>${esc(r.concepto || '')}</td><td>${esc(r.comentarios || '')}</td><td class="cf-rep">${esc(r._rep || '')}</td><td>${r._s ? 'Sueldo' : 'Mantenimiento / otros'}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('')}<tr class="cf-tot"><td colspan="7">Sueldo ${fmt(o.s)} · Mtto. y otros ${fmt(o.o)}</td><td class="r">${fmt(o.s + o.o)}</td></tr></tbody></table></div>` : '<div class="empty">Sin pagos en este mes.</div>'}</div>${nota}`;
+    body = `<div class="fo-cards">${CF_PERS.map((x, i) => `<button class="fo-card ${x.n === S.cf.psel ? 'sel' : ''}" data-cfp="${x.n}" style="--c:${FO_COL[i % FO_COL.length]}"><span class="fo-n">${x.n}</span><b>${fmt(P[x.n][cur].s)}</b><span class="fo-s">${cur === 'ANIO' ? (P[x.n][cur].rows.length ? P[x.n][cur].rows.length + ' pagos · promedio ' + fmt((P[x.n][cur].s + P[x.n][cur].o) / P[x.n][cur].rows.length) : 'sin pagos') : 'sueldo' + (P[x.n][cur].o ? ' · mtto. ' + fmt(P[x.n][cur].o) : '')}</span></button>`).join('')}</div>
+     <div class="card" style="margin-top:12px"><h3 class="ba-h">${S.cf.psel} · ${curL}</h3>${fs.length ? `<div class="fo-tw"><table class="fo-t"><thead><tr><th>Folio</th><th>Fecha</th><th>Villa</th><th>Concepto</th><th>Detalle</th><th>Distribución</th><th>Clasificación</th><th class="r">Monto</th></tr></thead><tbody>${fs.map(r => `<tr><td>${esc(r.folio || '')}</td><td>${fdate(r.fecha)}</td><td>${esc(r.villa || '')}</td><td>${esc(r.concepto || '')}</td><td>${esc(r.comentarios || '')}</td><td class="cf-rep">${esc(r._rep || '')}</td><td>${r._s ? 'Sueldo' : 'Mantenimiento / otros'}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('')}<tr class="cf-tot"><td colspan="7">Sueldo ${fmt(o.s)} · Mtto. y otros ${fmt(o.o)}</td><td class="r">${fmt(o.s + o.o)}</td></tr></tbody></table></div>` : '<div class="empty">Sin pagos en este periodo.</div>'}</div>${nota}`;
   }
   const adm = admin.length ? `<div class="card" style="margin-top:14px"><h3 class="ba-h">Mantenimientos administrativos · ${foMesTxt(cur)}</h3><table class="fo-t"><tbody>${admin.map(r => `<tr><td>${esc(r.folio || '')}</td><td>${fdate(r.fecha)}</td><td>${esc(r.concepto)}</td><td>${esc(r.comentarios || '')}</td><td class="cf-rep">${esc(r._rep || '')}</td><td class="r">${fmt(r.monto)}</td></tr>`).join('')}<tr class="cf-tot"><td colspan="5">Total</td><td class="r">${fmt(admin.reduce((a, r) => a + Number(r.monto || 0), 0))}</td></tr></tbody></table></div>` : '';
   return tabs + body + adm;
@@ -1526,10 +1528,22 @@ async function viewCancunFin() {
   const meses = []; for (let i = 0; i < 14; i++) meses.push(ym(new Date(hoy.getFullYear(), hoy.getMonth() - i, 1)));
   S.cf = Object.assign({ mes: meses[0], modo: 'villa', sel: null }, S.cf || {});
   $('#view').innerHTML = `<div class="pagehead"><h2>Cancún</h2><span class="sub">Gastos e ingresos por mes</span></div>
-  <div class="fo-bar"><label>Mes <select id="cfMes">${meses.map(m => `<option value="${m}" ${m === S.cf.mes ? 'selected' : ''}>${foMesTxt(m)}</option>`).join('')}</select></label>
+  <div class="fo-bar"><label>Mes <select id="cfMes">${S.cf.modo === 'persona' ? `<option value="ANIO" ${S.cf.mes === 'ANIO' ? 'selected' : ''}>Todo ${hoy.getFullYear()}</option>` : ''}${meses.map(m => `<option value="${m}" ${m === S.cf.mes ? 'selected' : ''}>${foMesTxt(m)}</option>`).join('')}</select></label>
    <span class="cf-mod"><button data-cfm="villa" class="${S.cf.modo === 'villa' ? 'on' : ''}">Por villa</button><button data-cfm="persona" class="${S.cf.modo === 'persona' ? 'on' : ''}">Por persona</button></span></div><div id="cfBody"><div class="sk"></div><div class="sk"></div></div>`;
   $('#cfMes').onchange = e => { S.cf.mes = e.target.value; S.cf.sel = null; viewCancunFin(); };
-  document.querySelectorAll('[data-cfm]').forEach(b => b.onclick = () => { S.cf.modo = b.dataset.cfm; S.cf.sel = null; viewCancunFin(); });
+  document.querySelectorAll('[data-cfm]').forEach(b => b.onclick = () => { S.cf.modo = b.dataset.cfm; if (S.cf.modo !== 'persona' && S.cf.mes === 'ANIO') S.cf.mes = meses[0]; S.cf.sel = null; viewCancunFin(); });
+  if (S.cf.mes === 'ANIO' && S.cf.modo === 'persona') {
+    try {
+      const yr = hoy.getFullYear();
+      const rows = await cnF(fetchAll(() => sb.from('cancun_movimientos').select('id,fecha,folio,concepto,comentarios,monto,villa,categoria').eq('tipo', 'EGRESO').gte('fecha', yr + '-01-01').lt('fecha', (yr + 1) + '-01-01').order('fecha', { ascending: false })));
+      if (S.tab !== 'cfin' || tok !== S.cfTok) return;
+      const ms12 = []; for (let i = 1; i <= 12; i++) ms12.push(yr + '-' + String(i).padStart(2, '0'));
+      const pintaA = () => { $('#cfPer').innerHTML = cfPersonaHtml(rows, ms12, 'ANIO'); };
+      $('#cfBody').innerHTML = '<div id="cfPer"></div>'; pintaA();
+      $('#cfBody').onclick = e => { const pb = e.target.closest('[data-cfp]'); if (pb) { S.cf.psel = pb.dataset.cfp; pintaA(); } };
+    } catch (e) { $('#cfBody').innerHTML = `<div class="empty">No se pudo cargar Cancún. ${esc(e.message || '')}</div>`; }
+    return;
+  }
   try {
     const [y, m] = S.cf.mes.split('-').map(Number);
     const hasta = ym(new Date(y, m, 1)) + '-01', desde = ym(new Date(y, m - 6, 1)) + '-01';
