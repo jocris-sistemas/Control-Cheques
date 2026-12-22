@@ -795,6 +795,7 @@ const ICON = {
   cheques: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 10h16M8 15h4"/></svg>',
   nuevo: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
   rep: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  fact: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>',
   ing: '<svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6"/><path d="M4 21h16"/></svg>',
   rentas: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>',
   cancun: '<svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M10 20v-6h4v6"/></svg>',
@@ -931,6 +932,7 @@ window.addEventListener('resize', altoHeader);
 function renderShell() {
   const tabs = [['pend', esAdmin() ? 'Autorizar' : 'Pendientes'], ['cheques', 'Historial']];
   if (puedeCapturar()) tabs.push(['nuevo', 'Nuevo']);
+  if (puedeCapturar()) tabs.push(['fact', 'Facturas']);
   tabs.push(['rep', 'Resumen']);
   $('#app').innerHTML = `
   <header class="top">
@@ -2120,7 +2122,7 @@ function go(tab) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'nuevo') S.F = null;
   { const b = $('#selbar'); if (b) b.classList.add('hidden'); }
-  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, repp: viewRepPlaton, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
+  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, fact: viewFacturas, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, repp: viewRepPlaton, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
   window.scrollTo(0, 0);
   refreshPendCount(); cargarAlertas(); selloActualiza();
 }
@@ -3687,6 +3689,129 @@ function bajarBlob(blob, nombre) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 
+/* ===================== FACTURAS RECIBIDAS POR CORREO (BANDEJA DE REVISIÓN) ===================== */
+const FB_EST = { por_revisar: 'Por revisar', asociada: 'Asociada', resuelta_manual: 'Resuelta', ignorada: 'Ignorada' };
+const fbDec = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || ''); return t.value; };
+const fbSlug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+const fbChequera = id => ((S.chequeras || []).find(c => Number(c.id) === Number(id)) || {}).nombre || '';
+async function viewFacturas() {
+  const tok = S.fbTok = (S.fbTok || 0) + 1;
+  S.fb = S.fb || { est: 'por_revisar', q: '', emisor: '', sug: false, lim: 50 };
+  $('#view').innerHTML = `<div class="pagehead"><h2>Facturas recibidas</h2><span class="sub">Facturas que llegaron por correo · asignación a su cheque</span></div>
+    <div class="filters" style="margin-bottom:10px">
+      <input id="fbQ" type="search" placeholder="Buscar emisor, folio o monto" value="${esc(S.fb.q)}" aria-label="Buscar">
+      <select id="fbEst" aria-label="Estado"><option value="por_revisar">Por revisar</option><option value="todas">Todas</option><option value="asociada">Asociadas</option><option value="resuelta_manual">Resueltas</option><option value="ignorada">Ignoradas</option></select>
+      <select id="fbEmi" aria-label="Emisor"><option value="">Todos los emisores</option></select>
+      <label class="mut sm" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fbSug" ${S.fb.sug ? 'checked' : ''} style="flex:none;width:auto"> Solo con cheque sugerido</label>
+    </div>
+    <div id="fbBody"><div class="sk"></div><div class="sk"></div></div>`;
+  $('#fbEst').value = S.fb.est;
+  let qy = sb.from('facturas_recibidas').select('id,uuid_cfdi,fecha_factura,serie_folio,tipo_comprobante,emisor_nombre,emisor_rfc,receptor_rfc,total,estado,motivo,cheque_id,pdf_path,xml_path,candidatos,recibida_en').order('fecha_factura', { ascending: false }).limit(2000);
+  if (S.fb.est !== 'todas') qy = qy.eq('estado', S.fb.est);
+  const { data, error } = await qy;
+  if (tok !== S.fbTok || S.tab !== 'fact' || !$('#fbBody')) return;
+  if (error) return $('#fbBody').innerHTML = `<div class="warnbox">${esc(errMsg(error))}</div>`;
+  S.fbData = (data || []).map(f => ({ ...f, emisor_nombre: fbDec(f.emisor_nombre) }));
+  S.fbMap = new Map(S.fbData.map(f => [f.id, f]));
+  const cnt = {}; S.fbData.forEach(f => { cnt[f.emisor_nombre] = (cnt[f.emisor_nombre] || 0) + 1; });
+  $('#fbEmi').innerHTML = `<option value="">Todos los emisores</option>` + Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).map(n => `<option value="${esc(n)}">${esc(n)} (${cnt[n]})</option>`).join('');
+  $('#fbEmi').value = cnt[S.fb.emisor] ? S.fb.emisor : '';
+  const rep = () => { S.fb.q = $('#fbQ').value; S.fb.emisor = $('#fbEmi').value; S.fb.sug = $('#fbSug').checked; S.fb.lim = 50; fbPinta(); };
+  let t0; $('#fbQ').oninput = () => { clearTimeout(t0); t0 = setTimeout(rep, 250); };
+  $('#fbEmi').onchange = rep; $('#fbSug').onchange = rep;
+  $('#fbEst').onchange = () => { S.fb.est = $('#fbEst').value; S.fb.emisor = ''; viewFacturas(); };
+  fbPinta();
+}
+function fbFiltradas() {
+  const q = (S.fb.q || '').trim().toUpperCase().replace(/[$,]/g, '');
+  return (S.fbData || []).filter(f => {
+    if (S.fb.emisor && f.emisor_nombre !== S.fb.emisor) return false;
+    if (S.fb.sug && !(f.candidatos || []).length) return false;
+    if (q && !(f.emisor_nombre + ' ' + (f.serie_folio || '') + ' ' + (f.emisor_rfc || '') + ' ' + Number(f.total).toFixed(2)).toUpperCase().includes(q)) return false;
+    return true;
+  });
+}
+function fbPinta() {
+  const box = $('#fbBody'); if (!box) return;
+  const all = fbFiltradas(), rows = all.slice(0, S.fb.lim);
+  const tot = all.reduce((s, f) => s + Number(f.total || 0), 0);
+  if (!all.length) return box.innerHTML = `<div class="card mut">No hay facturas con ese filtro.</div>`;
+  box.innerHTML = `<div class="mut sm" style="margin-bottom:8px">${all.length} facturas · ${fmt(tot)}</div>
+    <div class="card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
+      <thead><tr style="text-align:left;border-bottom:1px solid var(--line,#ddd)"><th style="padding:9px 10px">Fecha</th><th style="padding:9px 10px">Emisor</th><th style="padding:9px 10px">Folio</th><th style="padding:9px 10px;text-align:right">Total</th><th style="padding:9px 10px">Estado</th><th style="padding:9px 10px"></th></tr></thead>
+      <tbody>${rows.map(f => {
+        const nc = (f.candidatos || []).length;
+        const est = f.estado === 'por_revisar' ? `<span class="chip pendiente">Por revisar</span>` : f.estado === 'ignorada' ? `<span class="chip cancelado">Ignorada</span>` : `<span class="chip cobrado">${FB_EST[f.estado] || esc(f.estado)}</span>`;
+        const nota = f.estado === 'por_revisar' ? `${esc(f.motivo || '')}${nc ? ` · <b>${nc} cheque${nc > 1 ? 's' : ''} con ese monto</b>` : ''}` : esc(f.motivo || '');
+        return `<tr style="border-bottom:1px solid var(--line,#eee);vertical-align:top">
+          <td style="padding:9px 10px;white-space:nowrap">${fdate(f.fecha_factura)}</td>
+          <td style="padding:9px 10px"><b>${esc(f.emisor_nombre)}</b><div class="mut sm">${esc(f.emisor_rfc || '')} · ${esc(f.receptor_rfc || '')}</div><div class="mut sm">${nota}</div></td>
+          <td style="padding:9px 10px;white-space:nowrap">${esc(f.serie_folio || '')}</td>
+          <td style="padding:9px 10px;text-align:right;white-space:nowrap"><b>${fmt(f.total)}</b></td>
+          <td style="padding:9px 10px">${est}</td>
+          <td style="padding:9px 10px;white-space:nowrap">
+            ${f.pdf_path ? `<button class="btn ghost sm" data-act="factver" data-id="${f.id}">Ver PDF</button>` : `<span class="mut sm">Sin PDF</span>`}
+            ${f.estado === 'por_revisar' ? `<button class="btn gold sm" data-act="factasig" data-id="${f.id}">Asignar</button> <button class="btn ghost sm" data-act="factign" data-id="${f.id}">Ignorar</button>` : ''}
+            ${f.estado === 'ignorada' ? `<button class="btn ghost sm" data-act="factreab" data-id="${f.id}">Regresar a revisión</button>` : ''}
+          </td></tr>`; }).join('')}</tbody></table></div>
+    ${all.length > rows.length ? `<div style="margin-top:10px;text-align:center"><button class="btn ghost" data-act="factmas">Mostrar más</button></div>` : ''}`;
+}
+async function fbCheques(ids, q) {
+  const SELC = 'id,numero_cheque,chequera_id,beneficiario,concepto,monto,fecha,estatus,archivos(tipo,activo)';
+  let r;
+  if (ids && ids.length) r = await sb.from('cheques').select(SELC).in('id', ids);
+  else if (/^\d{3,}$/.test(q)) r = await sb.from('cheques').select(SELC).eq('numero_cheque', Number(q)).order('fecha', { ascending: false }).limit(15);
+  else r = await sb.from('cheques').select(SELC).ilike('beneficiario', '%' + q.replace(/[%,]/g, ' ') + '%').neq('estatus', 'cancelado').order('fecha', { ascending: false }).limit(15);
+  if (r.error) throw r.error;
+  return r.data || [];
+}
+function fbFilaCheque(f, c) {
+  const tiene = (c.archivos || []).some(a => a.tipo === 'factura' && a.activo);
+  const igual = Math.abs(Number(c.monto) - Number(f.total)) < 0.011;
+  return `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0">
+    <div class="grow"><b>Cheque ${c.numero_cheque}</b> · ${esc(fbChequera(c.chequera_id))} · ${fdate(c.fecha)}
+      <div>${esc(c.beneficiario || '')} — <b>${fmt(c.monto)}</b> ${igual ? '<span class="chip cobrado">Monto igual</span>' : `<span class="chip pendiente">Monto distinto (${fmt(Number(c.monto) - Number(f.total))})</span>`}${tiene ? ' <span class="chip cancelado">Ya tiene factura</span>' : ''}${c.estatus === 'cancelado' ? ' <span class="chip cancelado">Cancelado</span>' : ''}</div>
+      <div class="mut sm">${esc(c.concepto || '')}</div></div>
+    <button class="btn gold sm" data-act="factok" data-id="${f.id}" data-ch="${c.id}">${igual && !tiene ? 'Asignar' : 'Asignar de todos modos'}</button></div>`;
+}
+async function fbAsignar(id) {
+  const f = S.fbMap.get(id); if (!f) return;
+  if (!f.pdf_path) return toast('Esta factura llegó solo con XML, sin PDF; no hay archivo que adjuntar.', 'err');
+  openModal(`<h2>Asignar factura a un cheque</h2>
+    <div class="card"><b>${esc(f.emisor_nombre)}</b><div class="mut sm">Folio ${esc(f.serie_folio || '')} · ${fdate(f.fecha_factura)}</div><div style="font-size:18px"><b>${fmt(f.total)}</b></div></div>
+    <label class="f">Cheques con ese monto</label><div id="fbCand"><div class="sk"></div></div>
+    <label class="f">Buscar otro cheque (número o beneficiario)</label>
+    <input id="fbBus" type="search" placeholder="Ej. 6746 o nombre del beneficiario"><div id="fbRes" class="mut sm" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="close">Cerrar</button></div>`);
+  const ids = (f.candidatos || []).map(c => c.id);
+  try {
+    const cs = ids.length ? await fbCheques(ids) : [];
+    $('#fbCand').innerHTML = cs.length ? cs.map(c => fbFilaCheque(f, c)).join('') : `<div class="mut sm">Ninguno con ese monto exacto.</div>`;
+  } catch (e) { $('#fbCand').innerHTML = `<div class="warnbox">${esc(errMsg(e))}</div>`; }
+  let t0; $('#fbBus').oninput = () => { clearTimeout(t0); t0 = setTimeout(async () => {
+    const q = $('#fbBus').value.trim(); if (q.length < 2) return $('#fbRes').innerHTML = '';
+    try { const cs = await fbCheques(null, q); $('#fbRes').innerHTML = cs.length ? cs.map(c => fbFilaCheque(f, c)).join('') : 'Sin resultados.'; } catch (e) { $('#fbRes').innerHTML = esc(errMsg(e)); }
+  }, 350); };
+}
+async function fbConfirmar(id, chId) {
+  const f = S.fbMap.get(id); if (!f) return;
+  const { data: c, error } = await sb.from('cheques').select('id,numero_cheque,chequera_id,monto').eq('id', chId).single(); if (error) throw error;
+  const dl = await sb.storage.from(BUCKET).download(f.pdf_path); if (dl.error) throw dl.error;
+  const nombre = `Factura_${fbSlug(f.emisor_nombre)}_${fbSlug(f.serie_folio)}_Cheque_${c.numero_cheque}_${fbSlug(fbChequera(c.chequera_id))}.pdf`;
+  await subirBlob(c.id, 'factura', dl.data, nombre);
+  const igual = Math.abs(Number(c.monto) - Number(f.total)) < 0.011;
+  const motivo = `Asignada manualmente al cheque ${c.numero_cheque} por ${S.perfil.nombre}` + (igual ? '' : ` (factura ${fmt(f.total)}, cheque ${fmt(c.monto)})`);
+  const up = await sb.from('facturas_recibidas').update({ estado: igual ? 'asociada' : 'resuelta_manual', cheque_id: c.id, motivo }).eq('id', id); if (up.error) throw up.error;
+  closeModal(); toast(`Factura asignada al cheque ${c.numero_cheque}.`, 'ok'); viewFacturas();
+}
+function fbIgnorar(id) {
+  const f = S.fbMap.get(id); if (!f) return;
+  openModal(`<h2>Ignorar factura</h2><div class="card"><b>${esc(f.emisor_nombre)}</b><div class="mut sm">Folio ${esc(f.serie_folio || '')} · ${fmt(f.total)}</div></div>
+    <label class="f">Motivo (obligatorio)</label><textarea id="fbMot" placeholder="Ej. el cheque de este proveedor no lleva factura"></textarea>
+    <div class="mut sm" style="margin-top:6px">La factura no se borra: queda en la lista de ignoradas y se puede regresar a revisión.</div>
+    <div class="row" style="margin-top:14px"><button class="btn gold grow" data-act="factignok" data-id="${id}">Ignorar</button><button class="btn ghost" data-act="close">Volver</button></div>`);
+}
+
 /* ===================== FIRMA PERSONAL ===================== */
 const FIRMA_W = 460, FIRMA_H = 280;
 // Recorta lo dibujado y lo acomoda centrado en un lienzo transparente de proporción fija (46 x 28 mm en el folio).
@@ -4625,6 +4750,13 @@ document.addEventListener('click', async ev => {
     switch (act) {
       case 'ovl': if (ev.target === el) closeModal(); break;
       case 'close': closeModal(); break;
+      case 'factver': { const f = S.fbMap && S.fbMap.get(id); if (f && f.pdf_path) abrirPath(f.pdf_path); break; }
+      case 'factasig': await fbAsignar(id); break;
+      case 'factok': { if (el.dataset.busy) break; el.dataset.busy = '1'; el.disabled = true; try { await fbConfirmar(id, el.dataset.ch); } catch (e) { toast(errMsg(e), 'err'); el.disabled = false; delete el.dataset.busy; } break; }
+      case 'factign': fbIgnorar(id); break;
+      case 'factignok': { const m = ($('#fbMot') || {}).value || ''; if (m.trim().length < 5) { toast('Se requiere un motivo.', 'err'); break; } const up = await sb.from('facturas_recibidas').update({ estado: 'ignorada', motivo: m.trim() + ' (' + S.perfil.nombre + ')' }).eq('id', id); if (up.error) throw up.error; closeModal(); toast('Factura ignorada.', 'ok'); viewFacturas(); break; }
+      case 'factreab': { const up = await sb.from('facturas_recibidas').update({ estado: 'por_revisar', motivo: 'Regresada a revisión por ' + S.perfil.nombre }).eq('id', id); if (up.error) throw up.error; toast('Factura regresada a revisión.', 'ok'); viewFacturas(); break; }
+      case 'factmas': S.fb.lim += 50; fbPinta(); break;
       case 'menu': menuCuenta(); break;
       case 'respaldo': respaldoExcel(); break;
       case 'tema': { try { localStorage.setItem('jocris_tema', el.dataset.v); } catch (e) { } aplicaTema(); document.querySelectorAll('.tema .btn').forEach(b => b.classList.toggle('on', b.dataset.v === el.dataset.v)); break; }
