@@ -3740,9 +3740,9 @@ function fbPinta() {
     <div class="card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
       <thead><tr style="text-align:left;border-bottom:1px solid var(--line,#ddd)"><th style="padding:9px 10px">Fecha</th><th style="padding:9px 10px">Emisor</th><th style="padding:9px 10px">Folio</th><th style="padding:9px 10px;text-align:right">Total</th><th style="padding:9px 10px">Estado</th><th style="padding:9px 10px"></th></tr></thead>
       <tbody>${rows.map(f => {
-        const nc = (f.candidatos || []).length;
+        const nc = (f.candidatos || []).filter(c => c.id).length, ncb = (f.candidatos || []).filter(c => c.combo).length;
         const est = f.estado === 'por_revisar' ? `<span class="chip pendiente">Por revisar</span>` : f.estado === 'ignorada' ? `<span class="chip cancelado">Ignorada</span>` : `<span class="chip cobrado">${FB_EST[f.estado] || esc(f.estado)}</span>`;
-        const nota = f.estado === 'por_revisar' ? `${esc(f.motivo || '')}${nc ? ` · <b>${nc} cheque${nc > 1 ? 's' : ''} con ese monto</b>` : ''}` : esc(f.motivo || '');
+        const nota = f.estado === 'por_revisar' ? `${esc(f.motivo || '')}${nc ? ` · <b>${nc} cheque${nc > 1 ? 's' : ''} con ese monto</b>` : ''}${ncb ? ` · <b>${ncb} combinación${ncb > 1 ? 'es' : ''} de varios cheques</b>` : ''}` : esc(f.motivo || '');
         return `<tr style="border-bottom:1px solid var(--line,#eee);vertical-align:top">
           <td style="padding:9px 10px;white-space:nowrap">${fdate(f.fecha_factura)}</td>
           <td style="padding:9px 10px"><b>${esc(f.emisor_nombre)}</b><div class="mut sm">${esc(f.emisor_rfc || '')} · ${esc(f.receptor_rfc || '')}</div><div class="mut sm">${nota}</div></td>
@@ -3780,18 +3780,58 @@ async function fbAsignar(id) {
   openModal(`<h2>Asignar factura a un cheque</h2>
     <div class="card"><b>${esc(f.emisor_nombre)}</b><div class="mut sm">Folio ${esc(f.serie_folio || '')} · ${fdate(f.fecha_factura)}</div><div style="font-size:18px"><b>${fmt(f.total)}</b></div></div>
     <label class="f">Cheques con ese monto</label><div id="fbCand"><div class="sk"></div></div>
+    <label class="f">Varios cheques que suman el total</label><div id="fbCmb"><div class="mut sm">Buscando combinaciones…</div></div>
     <label class="f">Buscar otro cheque (número o beneficiario)</label>
     <input id="fbBus" type="search" placeholder="Ej. 6746 o nombre del beneficiario"><div id="fbRes" class="mut sm" style="margin-top:6px"></div>
     <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="close">Cerrar</button></div>`);
-  const ids = (f.candidatos || []).map(c => c.id);
+  const ids = (f.candidatos || []).filter(c => c.id).map(c => c.id);
   try {
     const cs = ids.length ? await fbCheques(ids) : [];
     $('#fbCand').innerHTML = cs.length ? cs.map(c => fbFilaCheque(f, c)).join('') : `<div class="mut sm">Ninguno con ese monto exacto.</div>`;
   } catch (e) { $('#fbCand').innerHTML = `<div class="warnbox">${esc(errMsg(e))}</div>`; }
+  fbCombosPinta(f);
   let t0; $('#fbBus').oninput = () => { clearTimeout(t0); t0 = setTimeout(async () => {
     const q = $('#fbBus').value.trim(); if (q.length < 2) return $('#fbRes').innerHTML = '';
     try { const cs = await fbCheques(null, q); $('#fbRes').innerHTML = cs.length ? cs.map(c => fbFilaCheque(f, c)).join('') : 'Sin resultados.'; } catch (e) { $('#fbRes').innerHTML = esc(errMsg(e)); }
   }, 350); };
+}
+async function fbCombosCalc(f) {
+  const tk = String(f.emisor_nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(t => t.length >= 4 && !['SERVICIOS', 'SERVICIO', 'COMERCIAL', 'GRUPO', 'PARA', 'DEL', 'LOS', 'LAS', 'SAPI'].includes(t));
+  if (!tk.length) return [];
+  const r = await sb.from('cheques').select('id,numero_cheque,chequera_id,beneficiario,concepto,monto,fecha,sin_factura_motivo,archivos(tipo,activo)')
+    .ilike('beneficiario', '%' + tk[0] + '%').lt('monto', Number(f.total)).gt('monto', 0).neq('estatus', 'cancelado').eq('oculto', false).order('fecha', { ascending: false }).limit(150);
+  if (r.error) throw r.error;
+  const mine = (r.data || []).filter(c => !c.sin_factura_motivo && !(c.archivos || []).some(a => a.tipo === 'factura' && a.activo)).slice(0, 30);
+  const T = Number(f.total), ok = v => Math.abs(v - T) <= 0.05, out = [];
+  for (let i = 0; i < mine.length && out.length < 6; i++) for (let j = i + 1; j < mine.length && out.length < 6; j++) {
+    const s2 = Number(mine[i].monto) + Number(mine[j].monto);
+    if (ok(s2)) { out.push([mine[i], mine[j]]); continue; }
+    for (let k = j + 1; k < mine.length && out.length < 6; k++) if (ok(s2 + Number(mine[k].monto))) out.push([mine[i], mine[j], mine[k]]);
+  }
+  return out;
+}
+async function fbCombosPinta(f) {
+  const box = $('#fbCmb'); if (!box) return;
+  try {
+    const gs = await fbCombosCalc(f);
+    if (!$('#fbCmb')) return;
+    box.innerHTML = gs.length ? gs.map(g => { const suma = g.reduce((s, c) => s + Number(c.monto), 0);
+      return `<div class="card" style="margin:6px 0"><div><b>${g.map(c => 'Cheque ' + c.numero_cheque).join(' + ')}</b> = <b>${fmt(suma)}</b>${Math.abs(suma - Number(f.total)) < 0.005 ? '' : ` <span class="chip pendiente">Diferencia ${fmt(suma - Number(f.total))}</span>`}</div>
+        <div class="mut sm">${g.map(c => esc(fbChequera(c.chequera_id)) + ' · ' + fdate(c.fecha) + ' · ' + fmt(c.monto) + ' · ' + esc(c.beneficiario || '')).join('<br>')}</div>
+        <div style="margin-top:8px"><button class="btn gold sm" data-act="factcombo" data-id="${f.id}" data-ids="${g.map(c => c.id).join(',')}">Asignar la factura a estos ${g.length} cheques</button></div></div>`; }).join('')
+      : '<div class="mut sm">Sin combinaciones de 2 o 3 cheques sin factura de este proveedor.</div>';
+  } catch (e) { box.innerHTML = `<div class="warnbox">${esc(errMsg(e))}</div>`; }
+}
+async function fbConfirmarVarios(id, ids) {
+  const f = S.fbMap.get(id); if (!f) return;
+  const { data: cs, error } = await sb.from('cheques').select('id,numero_cheque,chequera_id,monto').in('id', ids); if (error) throw error;
+  if (!cs || cs.length !== ids.length) throw new Error('No se encontraron todos los cheques.');
+  const dl = await sb.storage.from(BUCKET).download(f.pdf_path); if (dl.error) throw dl.error;
+  for (const c of cs) await subirBlob(c.id, 'factura', dl.data, `Factura_${fbSlug(f.emisor_nombre)}_${fbSlug(f.serie_folio)}_Cheque_${c.numero_cheque}_${fbSlug(fbChequera(c.chequera_id))}.pdf`);
+  const suma = cs.reduce((a, c) => a + Number(c.monto), 0), nums = cs.map(c => c.numero_cheque).join(', ');
+  const motivo = `Factura compartida por los cheques ${nums} (suma ${fmt(suma)}), asignada por ${S.perfil.nombre}` + (Math.abs(suma - Number(f.total)) < 0.005 ? '' : ` (factura ${fmt(f.total)})`);
+  const up = await sb.from('facturas_recibidas').update({ estado: 'resuelta_manual', cheque_id: cs[0].id, motivo }).eq('id', id); if (up.error) throw up.error;
+  closeModal(); toast(`Factura asignada a los cheques ${nums}.`, 'ok'); viewFacturas();
 }
 async function fbConfirmar(id, chId) {
   const f = S.fbMap.get(id); if (!f) return;
@@ -4753,6 +4793,7 @@ document.addEventListener('click', async ev => {
       case 'factver': { const f = S.fbMap && S.fbMap.get(id); if (f && f.pdf_path) abrirPath(f.pdf_path); break; }
       case 'factasig': await fbAsignar(id); break;
       case 'factok': { if (el.dataset.busy) break; el.dataset.busy = '1'; el.disabled = true; try { await fbConfirmar(id, el.dataset.ch); } catch (e) { toast(errMsg(e), 'err'); el.disabled = false; delete el.dataset.busy; } break; }
+      case 'factcombo': { if (el.dataset.busy) break; el.dataset.busy = '1'; el.disabled = true; try { await fbConfirmarVarios(id, el.dataset.ids.split(',')); } catch (e) { toast(errMsg(e), 'err'); el.disabled = false; delete el.dataset.busy; } break; }
       case 'factign': fbIgnorar(id); break;
       case 'factignok': { const m = ($('#fbMot') || {}).value || ''; if (m.trim().length < 5) { toast('Se requiere un motivo.', 'err'); break; } const up = await sb.from('facturas_recibidas').update({ estado: 'ignorada', motivo: m.trim() + ' (' + S.perfil.nombre + ')' }).eq('id', id); if (up.error) throw up.error; closeModal(); toast('Factura ignorada.', 'ok'); viewFacturas(); break; }
       case 'factreab': { const up = await sb.from('facturas_recibidas').update({ estado: 'por_revisar', motivo: 'Regresada a revisión por ' + S.perfil.nombre }).eq('id', id); if (up.error) throw up.error; toast('Factura regresada a revisión.', 'ok'); viewFacturas(); break; }
