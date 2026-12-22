@@ -4783,6 +4783,8 @@ document.addEventListener('click', ev => {
     const m = ab.querySelector('.ddm'); if (m) { const r = m.getBoundingClientRect(); const navH = (document.querySelector('nav.tabs') || { offsetHeight: 0 }).offsetHeight; const lim = window.innerHeight - navH - 8; if (r.bottom > lim && !ab.closest('.sheet') && !ab.closest('.fbar')) window.scrollBy({ top: r.bottom - lim + 8, behavior: 'smooth' }); }
   }, 0);
 });
+/* Evita que la ventana se cierre al seleccionar texto: solo cierra si el clic empezó y terminó sobre el fondo */
+document.addEventListener('mousedown', ev => { window.__ovlDown = ev.target; }, true);
 document.addEventListener('click', async ev => {
   const tabBtn = ev.target.closest('nav.tabs button'); if (tabBtn) return go(tabBtn.dataset.tab);
   const el = ev.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act, id = el.dataset.id;
@@ -4792,7 +4794,7 @@ document.addEventListener('click', async ev => {
   if (guard) { if (el.dataset.busy) return; el.dataset.busy = '1'; el.disabled = true; }
   try {
     switch (act) {
-      case 'ovl': if (ev.target === el) closeModal(); break;
+      case 'ovl': if (ev.target === el && window.__ovlDown === el) closeModal(); break;
       case 'close': closeModal(); break;
       case 'factver': { const f = S.fbMap && S.fbMap.get(id); if (f && f.pdf_path) abrirPath(f.pdf_path); break; }
       case 'factasig': await fbAsignar(id); break;
