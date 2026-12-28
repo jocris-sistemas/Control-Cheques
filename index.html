@@ -4722,13 +4722,13 @@ async function descargarExcelCheques(btn) {
     if (!out.length) { toast('Sin cheques para descargar con los filtros actuales.', 'err'); return; }
     const serie = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5) + 25569; };
     const hoja = rows => {
-      const ws = XLSX.utils.aoa_to_sheet([['Fecha', 'Beneficiario', 'Monto', 'Concepto']].concat(rows.map(r => [serie(r.fecha), r.beneficiario, Number(r.monto), r.concepto])));
+      const ws = XLSX.utils.aoa_to_sheet([['Fecha', 'Cheque', 'Beneficiario', 'Monto', 'Concepto']].concat(rows.map(r => [serie(r.fecha), /^\d+$/.test(String(r.numero_cheque)) ? Number(r.numero_cheque) : r.numero_cheque, r.beneficiario, Number(r.monto), r.concepto])));
       const n = rows.length;
-      for (let i = 2; i <= n + 1; i++) { ws['A' + i].z = '[$-80A]dd-mmm-yy;@'; ws['C' + i].z = '$#,##0.00'; }
-      ws['A' + (n + 2)] = { t: 's', v: 'TOTAL' }; ws['C' + (n + 2)] = { t: 'n', f: `SUM(C2:C${n + 1})`, v: rows.reduce((a, r) => a + Number(r.monto), 0), z: '$#,##0.00' };
-      ws['!ref'] = `A1:D${n + 2}`; ws['!cols'] = [{ wch: 12 }, { wch: 44 }, { wch: 16 }, { wch: 70 }]; return ws;
+      for (let i = 2; i <= n + 1; i++) { ws['A' + i].z = '[$-80A]dd-mmm-yy;@'; ws['D' + i].z = '$#,##0.00'; ws['B' + i].z = '0'; }
+      ws['A' + (n + 2)] = { t: 's', v: 'TOTAL' }; ws['D' + (n + 2)] = { t: 'n', f: `SUM(D2:D${n + 1})`, v: rows.reduce((a, r) => a + Number(r.monto), 0), z: '$#,##0.00' };
+      ws['!ref'] = `A1:E${n + 2}`; ws['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 44 }, { wch: 16 }, { wch: 70 }]; return ws;
     };
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(out), 'TODAS');
+    const wb = XLSX.utils.book_new();
     const porCh = {}; out.forEach(r => { const k = chequeraNombre(r.chequera_id) || ('Chequera ' + r.chequera_id); (porCh[k] = porCh[k] || []).push(r); });
     Object.keys(porCh).sort().forEach(k => XLSX.utils.book_append_sheet(wb, hoja(porCh[k]), k.replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31)));
     XLSX.writeFile(wb, `Cheques_${fechaMty(Date.now())}.xlsx`);
