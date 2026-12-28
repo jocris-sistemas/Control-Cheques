@@ -1350,6 +1350,7 @@ async function viewRepPlaton() {
       return { n, p, fo, dir, g, i, c, ind, egr: rpR(ind + dir), ig, dif: rpR(ig - ind - dir) };
     });
     const S2 = k => rpR(fil.reduce((a, x) => a + x[k], 0));
+    const filR = fil.filter(x => ['OMAR', 'EGBERT', 'RENE'].includes(x.n)), S3 = k => rpR(filR.reduce((a, x) => a + x[k], 0));
     const pct = p => (p * 100).toLocaleString('es-MX', { maximumFractionDigits: 1 }) + '%';
     const card = x => `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 8px;font-size:16px">${x.n} · ${foMesTxt(S.rp.mes)} <span class="mut sm">· ${pct(x.p)} de gastos de oficina</span></h3><div class="fo-tw"><table class="fo-t"><tbody>
       <tr><td>GASTOS DE OFICINA</td><td class="r">${fmt(ofi)}</td><td class="r">${fmt(x.g)}</td></tr>
@@ -1368,7 +1369,7 @@ async function viewRepPlaton() {
       <label>Impuestos<br><input id="rpImp" type="number" step="0.01" min="0" value="${imp || ''}" ${puede ? '' : 'disabled'} style="width:150px"></label>
       ${puede ? '<button class="btn gold sm" id="rpGuardar" type="button">Guardar</button>' : ''}</div>
       <div class="mut sm" style="margin-top:8px">Reparto: Jocris 50% · Omar 25% · Egbert 12.5% · René 12.5%. Los folios de ingenieros se toman con 16%. La comisión de enero a octubre viene del archivo de reportes mensuales; a partir de noviembre se captura aquí.</div></div>
-      <div class="card" style="margin-top:12px;overflow:auto"><h3 style="margin:0 0 8px;font-size:16px">Resumen por cargo</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th class="r">%</th><th class="r">Indirectos</th><th class="r">Directos</th><th class="r">Egresos</th><th class="r">Ingresos</th><th class="r">Diferencia</th></tr></thead><tbody>${fil.map(x => `<tr><td>${x.n}</td><td class="r">${pct(x.p)}</td><td class="r">${fmt(x.ind)}</td><td class="r">${fmt(x.dir)}</td><td class="r">${fmt(x.egr)}</td><td class="r">${fmt(x.ig)}</td><td class="r"><b style="color:${x.dif < 0 ? 'var(--bad)' : 'inherit'}">${fmt(x.dif)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td><b>Total</b></td><td class="r"><b>${pct(fil.reduce((a, x) => a + x.p, 0))}</b></td><td class="r"><b>${fmt(S2('ind'))}</b></td><td class="r"><b>${fmt(S2('dir'))}</b></td><td class="r"><b>${fmt(S2('egr'))}</b></td><td class="r"><b>${fmt(S2('ig'))}</b></td><td class="r"><b>${fmt(S2('dif'))}</b></td></tr></tfoot></table></div></div>
+      <div class="card" style="margin-top:12px;overflow:auto"><h3 style="margin:0 0 8px;font-size:16px">Resumen por cargo</h3><div class="fo-tw"><table class="fo-t"><thead><tr><th>Cargo</th><th class="r">%</th><th class="r">Indirectos</th><th class="r">Directos</th><th class="r">Egresos</th><th class="r">Ingresos</th><th class="r">Diferencia</th></tr></thead><tbody>${filR.map(x => `<tr><td>${x.n}</td><td class="r">${pct(x.p)}</td><td class="r">${fmt(x.ind)}</td><td class="r">${fmt(x.dir)}</td><td class="r">${fmt(x.egr)}</td><td class="r">${fmt(x.ig)}</td><td class="r"><b style="color:${x.dif < 0 ? 'var(--bad)' : 'inherit'}">${fmt(x.dif)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td><b>Total</b></td><td class="r"><b>${pct(filR.reduce((a, x) => a + x.p, 0))}</b></td><td class="r"><b>${fmt(S3('ind'))}</b></td><td class="r"><b>${fmt(S3('dir'))}</b></td><td class="r"><b>${fmt(S3('egr'))}</b></td><td class="r"><b>${fmt(S3('ig'))}</b></td><td class="r"><b>${fmt(S3('dif'))}</b></td></tr></tfoot></table></div></div>
       ${fil.map(card).join('')}`;
     const gb = $('#rpGuardar'); if (gb) gb.onclick = async () => {
       const c = Number($('#rpCom').value || 0), i = Number($('#rpImp').value || 0);
@@ -1656,13 +1657,14 @@ const CAR_CATS = ['Motor', 'Enfriamiento', 'Llantas', 'Frenos', 'Electrico', 'Su
 const carFecha = s => { if (!s) return '—'; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '-' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(m) - 1] + '-' + y.slice(2); };
 const carPill = e => `<span class="chip ${e === 'Funcionando' ? 'cobrado' : 'autorizado'}">${esc(e)}</span>`;
 async function carFirmar(paths) {
-  const ps = [...new Set((paths || []).filter(Boolean))]; const M = {}; if (!ps.length) return M;
+  const todas = [...new Set((paths || []).filter(Boolean))]; const M = {}; todas.filter(p => p.startsWith('data:')).forEach(p => { M[p] = p; });
+  const ps = todas.filter(p => !p.startsWith('data:')); if (!ps.length) return M;
   const { data } = await sb.storage.from(BUCKET).createSignedUrls(ps, 3600);
   (data || []).forEach(r => { if (r.signedUrl) M[r.path] = r.signedUrl; }); return M;
 }
 function carComprimir(file, max) {
   return new Promise((ok, no) => { const im = new Image(); const u = URL.createObjectURL(file);
-    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/jpeg', 0.82); };
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/jpeg', max <= 800 ? 0.7 : 0.82); };
     im.onerror = () => { URL.revokeObjectURL(u); no(new Error('Imagen no válida.')); }; im.src = u; });
 }
 async function viewCarros() {
@@ -1705,8 +1707,8 @@ async function carDetalle(id, tok) {
     $('#carBack').onclick = () => { S.car.sel = null; viewCarros(); };
     $('#carFoto').onclick = () => $('#carFile').click();
     $('#carFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Subiendo foto…');
-        const b = await carComprimir(f, 1100); const path = `carros/${id}/foto-${Date.now()}.jpg`;
-        const up = await sb.storage.from(BUCKET).upload(path, b, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+        // El almacenamiento solo admite PDF: la foto reducida se guarda como imagen incrustada.
+        const b = await carComprimir(f, 800); const path = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = () => no(new Error('No se pudo leer la imagen.')); rd.readAsDataURL(b); });
         await rpc('carros_actualizar', { p_id: id, p: { foto_path: path } }); toast('Foto actualizada.', 'ok'); carDetalle(id, tok);
       } catch (er) { toast(errMsg(er), 'err'); } };
     $('#carAdd').onclick = () => carFormMant(u, tok);
@@ -2545,7 +2547,7 @@ async function viewRentas() {
   $('#view').innerHTML = `<div class="pagehead"><h2>Rentas</h2><span class="sub">Pagos de renta a propietarios por villa</span></div><div id="rvBody"><div class="sk"></div><div class="sk"></div></div>`;
   try {
     const [v, p] = await Promise.all([
-      sb.from('rentas_villas').select('id,nombre,propietario,renta_mensual,orden').eq('activo', true).order('orden'),
+      sb.from('rentas_villas').select('id,nombre,propietario,renta_mensual,orden,dia_pago').eq('activo', true).order('orden'),
       fetchAll(() => sb.from('rentas_pagos').select('id,villa_id,fecha,importe,periodo,ordenante,referencia,nota,comprobante_path,comprobante_nombre').eq('activo', true))]);
     if (v.error) throw v.error;
     if (S.tab !== 'rentas' || tok !== S.rvTok) return;
@@ -2568,8 +2570,14 @@ function pintaRentas() {
   const lblA = f.anio === 'todo' ? 'Pagado (todo)' : 'Pagado en ' + f.anio;
   const kpis = `<div class="kpis"><div class="kpi"><div class="mut sm">${lblA}</div><div class="big">${fmt(sum(P.filter(enAnio)))}</div></div><div class="kpi"><div class="mut sm">Villas con renta</div><div class="big">${V.length}</div></div><div class="kpi"><div class="mut sm">Último pago</div><div class="big">${ultimo ? fdate(ultimo.fecha) : '–'}</div></div><div class="kpi"><div class="mut sm">Pagos sin comprobante</div><div class="big" style="${sinComp ? 'color:var(--warn)' : ''}">${sinComp}</div></div></div>`;
   const cards = V.map(v => {
-    const u = ult(v.id), d = dias(u), rev = d > RV_DIAS;
-    return `<button class="rvc${v.id === f.sel ? ' on' : ''}" data-rvsel="${v.id}"><div class="rvh"><b>${esc(v.nombre)}</b><span class="chip ${rev ? 'warn' : 'cobrado'}">${rev ? 'Revisar' : 'Al día'}</span></div><div class="mut sm">${esc(v.propietario || '')}</div><div class="rvd"><div><span class="mut sm">Renta</span><b>${u ? fmtK(Number(u.importe)) : v.renta_mensual != null ? fmtK(Number(v.renta_mensual)) : '–'}</b></div><div><span class="mut sm">Último pago</span><b>${u ? fdate(u.fecha) : '–'}</b></div></div></button>`;
+    const u = ult(v.id), d = dias(u); let rev = d > RV_DIAS, etq = rev ? 'Revisar' : 'Al día', nota = '';
+    if (v.dia_pago) {
+      const hd = today(), mes = hd.slice(0, 7), pagadoMes = P.some(r => r.villa_id === v.id && r.fecha && r.fecha.slice(0, 7) === mes);
+      const venc = Number(hd.slice(8, 10)) > v.dia_pago;
+      rev = !pagadoMes && venc; etq = pagadoMes ? 'Pagada del mes' : venc ? 'Vencida' : 'Por pagar';
+      nota = `<div class="mut sm">Se paga los días ${v.dia_pago}</div>`;
+    }
+    return `<button class="rvc${v.id === f.sel ? ' on' : ''}" data-rvsel="${v.id}"><div class="rvh"><b>${esc(v.nombre)}</b><span class="chip ${rev ? 'warn' : 'cobrado'}">${etq}</span></div><div class="mut sm">${esc(v.propietario || '')}</div>${nota}<div class="rvd"><div><span class="mut sm">Renta</span><b>${u ? fmtK(Number(u.importe)) : v.renta_mensual != null ? fmtK(Number(v.renta_mensual)) : '–'}</b></div><div><span class="mut sm">Último pago</span><b>${u ? fdate(u.fecha) : '–'}</b></div></div></button>`;
   }).join('');
   const v = V.find(x => x.id === f.sel);
   let det = '';
