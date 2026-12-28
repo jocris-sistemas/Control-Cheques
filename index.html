@@ -1692,11 +1692,11 @@ async function viewCarros() {
 async function carDetalle(id, tok) {
   $('#view').innerHTML = `<div class="pagehead"><h2>Carros</h2><span class="sub">Historial de mantenimiento</span></div><div id="carBody"><div class="sk"></div><div class="sk"></div></div>`;
   try {
-    const [c, m] = await Promise.all([sb.from('carros').select('*').eq('id', id).single(), sb.from('carros_mantenimientos').select('*').eq('carro_id', id).order('fecha', { ascending: true }).order('id', { ascending: true }).limit(1000)]);
+    const [c, m] = await Promise.all([sb.from('carros').select('*').eq('id', id).single(), sb.from('carros_mantenimientos').select('*').eq('carro_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(1000)]);
     if (c.error) throw c.error; if (m.error) throw m.error;
     if (S.tab !== 'carros' || tok !== S.carTok) return;
     const u = c.data, R = m.data || []; const url = await carFirmar([u.foto_path, ...R.map(r => r.archivo_path)]);
-    const km = ([...R].reverse().find(r => r.km) || {}).km;
+    const km = (R.find(r => r.km) || {}).km;
     $('#carBody').innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="carBack">← Volver a la lista</button></div>
     <div class="card"><div class="car-hd"><div class="car-f" id="carFoto" title="Cambiar foto" style="${url[u.foto_path] ? `background-image:url('${url[u.foto_path]}')` : ''}">${url[u.foto_path] ? '' : 'Subir foto'}</div>
       <div style="flex:1;min-width:240px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(u.nombre)}</h2>${carPill(u.estatus)}</div>
