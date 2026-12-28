@@ -1692,18 +1692,18 @@ async function viewCarros() {
 async function carDetalle(id, tok) {
   $('#view').innerHTML = `<div class="pagehead"><h2>Carros</h2><span class="sub">Historial de mantenimiento</span></div><div id="carBody"><div class="sk"></div><div class="sk"></div></div>`;
   try {
-    const [c, m] = await Promise.all([sb.from('carros').select('*').eq('id', id).single(), sb.from('carros_mantenimientos').select('*').eq('carro_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(1000)]);
+    const [c, m] = await Promise.all([sb.from('carros').select('*').eq('id', id).single(), sb.from('carros_mantenimientos').select('*').eq('carro_id', id).order('fecha', { ascending: true }).order('id', { ascending: true }).limit(1000)]);
     if (c.error) throw c.error; if (m.error) throw m.error;
     if (S.tab !== 'carros' || tok !== S.carTok) return;
     const u = c.data, R = m.data || []; const url = await carFirmar([u.foto_path, ...R.map(r => r.archivo_path)]);
-    const km = (R.find(r => r.km) || {}).km;
+    const km = ([...R].reverse().find(r => r.km) || {}).km;
     $('#carBody').innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="carBack">← Volver a la lista</button></div>
     <div class="card"><div class="car-hd"><div class="car-f" id="carFoto" title="Cambiar foto" style="${url[u.foto_path] ? `background-image:url('${url[u.foto_path]}')` : ''}">${url[u.foto_path] ? '' : 'Subir foto'}</div>
       <div style="flex:1;min-width:240px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(u.nombre)}</h2>${carPill(u.estatus)}</div>
        <div class="car-kv"><span>Modelo</span><b>${esc(u.modelo || '—')}</b><span>Placas</span><b>${esc(u.placa || 'Sin placa')}</b><span>Operador</span><b>${esc(u.operador || '—')}</b><span>Último kilometraje</span><b>${km ? Number(km).toLocaleString('es-MX') : '—'}</b></div></div>
       <div style="display:flex;flex-direction:column;gap:8px"><button class="btn gold" id="carAdd">+ Agregar mantenimiento</button><button class="btn ghost" id="carEdit">Editar ficha</button><input type="file" id="carFile" accept="image/*" hidden></div></div>
       ${u.pendiente ? `<div class="warnbox" style="margin-top:12px"><b>Pendiente:</b> ${esc(u.pendiente)}</div>` : ''}</div>
-    <div class="card" style="margin-top:12px"><div class="fo-tw"><table class="fo-t"><thead><tr><th>Fecha</th><th>Km</th><th>Categoría</th><th>Descripción</th><th>Proveedor</th><th>Folio</th><th class="r">Costo</th></tr></thead><tbody>${R.length ? R.map(r => `<tr><td style="white-space:nowrap">${carFecha(r.fecha)}</td><td>${r.km ? Number(r.km).toLocaleString('es-MX') : '—'}</td><td>${esc(r.categoria || '—')}</td><td>${esc(r.descripcion)}${url[r.archivo_path] ? ` <a href="${url[r.archivo_path]}" target="_blank" rel="noopener">Ver archivo</a>` : ''}</td><td>${esc(r.proveedor || '—')}</td><td>${r.folio ? `<span class="chip historial">${esc(r.folio)}</span>` : '—'}</td><td class="r">${fmt(r.costo)}</td></tr>`).join('') : '<tr><td colspan="7" class="mut">Sin mantenimientos registrados.</td></tr>'}</tbody></table></div></div>`;
+    <div class="card" style="margin-top:12px"><div class="fo-tw"><table class="fo-t" data-nofs="1"><thead><tr><th>Fecha</th><th>Km</th><th>Categoría</th><th>Descripción</th><th>Proveedor</th><th>Folio</th><th class="r">Costo</th></tr></thead><tbody>${R.length ? R.map(r => `<tr><td style="white-space:nowrap">${carFecha(r.fecha)}</td><td>${r.km ? Number(r.km).toLocaleString('es-MX') : '—'}</td><td>${esc(r.categoria || '—')}</td><td>${esc(r.descripcion)}${url[r.archivo_path] ? ` <a href="${url[r.archivo_path]}" target="_blank" rel="noopener">Ver archivo</a>` : ''}</td><td>${esc(r.proveedor || '—')}</td><td>${r.folio ? `<span class="chip historial">${esc(r.folio)}</span>` : '—'}</td><td class="r">${fmt(r.costo)}</td></tr>`).join('') : '<tr><td colspan="7" class="mut">Sin mantenimientos registrados.</td></tr>'}</tbody></table></div></div>`;
     $('#carBack').onclick = () => { S.car.sel = null; viewCarros(); };
     $('#carFoto').onclick = () => $('#carFile').click();
     $('#carFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Subiendo foto…');
@@ -5194,7 +5194,7 @@ boot();
     tb.append(...buenas, ...resto);
   };
   const prepara = t => {
-    if (t.__fs) return; const th = Array.from(t.querySelectorAll('thead th')); const ix = th.findIndex(h => /^folio$/i.test(h.textContent.trim()));
+    if (t.__fs || t.dataset.nofs) return; const th = Array.from(t.querySelectorAll('thead th')); const ix = th.findIndex(h => /^folio$/i.test(h.textContent.trim()));
     if (ix < 0 || !t.tBodies[0]) return; t.__fs = 1; t.__dir = 1;
     const fl = document.createElement('span'); fl.className = 'fs-flecha'; fl.textContent = ' ▲'; th[ix].appendChild(fl); th[ix].style.cursor = 'pointer'; th[ix].title = 'Ordenar por folio';
     th[ix].addEventListener('click', () => { t.__dir = -t.__dir; fl.textContent = t.__dir > 0 ? ' ▲' : ' ▼'; aplica(t, ix, t.__dir, th.length); });
