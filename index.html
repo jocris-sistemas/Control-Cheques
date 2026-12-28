@@ -584,6 +584,11 @@ html,body{max-width:100%;overflow-x:clip}
 @media(max-width:900px){.finsub{justify-content:flex-start!important;gap:18px;padding:0 14px}}
 main#view,.fo-bar,.card{max-width:100%;box-sizing:border-box}
 .fo-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fo-bar select{max-width:100%;min-width:0!important}
+.car-fm label{display:block;margin:2px 0 3px}.car-fm input:not([type=file]),.car-fm select,.car-fm textarea{width:100%}.car-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px}.car-c{display:flex;gap:14px;align-items:flex-start;cursor:pointer;padding:14px 16px;border-left:4px solid transparent}.car-c:hover{border-left-color:var(--gold)}
+.car-f{width:96px;height:72px;border-radius:9px;background:var(--line) center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:11px;text-align:center;line-height:1.3}.car-b{flex:1;min-width:0}.car-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.car-h h3{margin:0;font-size:16px}
+.car-kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:6px;font-size:13px}.car-kv span{color:var(--mut)}.car-pn{margin-top:8px;font-size:12.5px;color:var(--warn);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.car-hd{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.car-hd .car-f{width:140px;height:104px;cursor:pointer}.car-hd .car-kv{grid-template-columns:auto auto;gap:3px 22px;justify-content:start;font-size:14px}
+@media(max-width:560px){.car-g{grid-template-columns:1fr}.car-c{padding:12px}}
 </style>
 </head>
 <body>
@@ -888,7 +893,7 @@ async function boot() {
   $('#app').innerHTML = '<div class="spin">Cargando…</div>';
   const tFirma = sb.from('firmas').select('imagen').maybeSingle().then(r => { S.firma = r && r.data ? r.data.imagen : null; }, () => { S.firma = null; });
   await Promise.all([loadCatalogs(), tFirma]);
-  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
+  S.tab = ['pend', 'cheques', 'rep', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros', 'cajaef'].includes(navGet('jc_tab')) ? navGet('jc_tab') : 'pend'; // al recargar vuelve a la última pestaña (si no, Pendientes)
   renderShell();
   if (!soloFol()) { refreshPendCount(); cargarAlertas(true); resincronizarPush(); }
   selloActualiza();
@@ -921,8 +926,8 @@ const soloFol = () => !!S.perfil?.solo_folios;   // usuario de Platón: solo cap
 const veFin = () => soloFol() || veCaja() || veIngresos() || veRentas();
 function syncFin() {
   const B = document.body; let m = 'cheques';
-  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) m = S.tab;
-  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(m);
+  if (B.classList.contains('modo-caja')) m = 'caja'; else if (B.classList.contains('modo-cancun') && ['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros'].includes(S.tab)) m = S.tab;
+  const enFin = ['caja', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros'].includes(m);
   document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.grp === 'fin' ? enFin : b.dataset.mod === m));
   const sb = document.getElementById('finSub');
   if (sb) { sb.classList.toggle('hidden', !enFin); sb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mod === m)); }
@@ -940,7 +945,7 @@ function renderShell() {
     ${(veFin() || veCancun()) && !soloFol() ? `<div class="modwrap"><span class="modcap">Seleccionar módulo</span><div class="modsw" role="tablist"><button data-act="modulo" data-mod="cheques" class="on">Cheques</button>${veFin() ? `<button data-act="modulo" data-mod="folios" data-grp="fin">Finanzas</button>` : ''}${veCancun() ? '<button data-act="modulo" data-mod="cancun">Cancún</button>' : ''}</div></div>` : ''}
     <div class="rt"><div class="who"><b>${esc(S.perfil.nombre)}</b><small>${esc(rolTxt(S.perfil.rol))}</small></div><button class="acct" data-act="menu" title="Mi cuenta" aria-label="Mi cuenta">${esc(iniciales(S.perfil.nombre))}</button></div>
   </header>
-  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja">Acumulado actual</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Historial de acumulados</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veCaja() || veIngresos() ? '<button data-act="modulo" data-mod="repp">Reporte Platón</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}</nav>` : ''}
+  ${veFin() && !soloFol() ? `<nav class="finsub hidden" id="finSub" aria-label="Finanzas"><button data-act="modulo" data-mod="folios">Folios</button><button data-act="modulo" data-mod="balance">Gasto mensual</button><button data-act="modulo" data-mod="cfin">Cancún</button><button data-act="modulo" data-mod="erick">Erick</button><button data-act="modulo" data-mod="imss">IMSS</button><button data-act="modulo" data-mod="hoja" style="display:none">Acumulado actual</button>${veCaja() ? '<button data-act="modulo" data-mod="acum">Historial de acumulados</button><button data-act="modulo" data-mod="cajaef">Caja</button>' : ''}${veIngresos() ? '<button data-act="modulo" data-mod="ing">Ingresos</button>' : ''}${veCaja() || veIngresos() ? '<button data-act="modulo" data-mod="repp">Reporte Platón</button>' : ''}${veRentas() ? '<button data-act="modulo" data-mod="rentas">Rentas</button>' : ''}${veCarros() ? '<button data-act="modulo" data-mod="carros">Carros</button>' : ''}</nav>` : ''}
   <nav class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span>${k === 'pend' ? `<span class="badge hidden" id="bPend">0</span>` : ''}</button>`).join('')}</nav>
   <div id="alertaHuecos" class="hidden"></div>
   <main id="view"></main>
@@ -948,7 +953,7 @@ function renderShell() {
   document.body.classList.remove('modo-caja');
   altoHeader();
   if (soloFol()) { S.tab = 'folios'; document.body.classList.add('modo-cancun'); go('folios'); altoHeader(); return; }
-  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'cajaef'];
+  const MODT = ['ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros', 'cajaef'];
   if (MODT.includes(S.tab)) { const dest = S.tab; S.tab = 'pend'; document.body.classList.remove('modo-cancun'); abrirModulo(dest); if (S.tab !== dest) { S.tab = 'pend'; document.body.classList.remove('modo-cancun'); go('pend'); } }
   else { if (!tabs.some(t => t[0] === S.tab)) S.tab = 'pend'; go(S.tab); }
   // Historial del navegador: una entrada para Cheques y otra para Acumulado, así el botón "atrás" no saca de la app.
@@ -1645,6 +1650,98 @@ async function viewErick() {
     pinta(); $('#erQ').oninput = e => { S.er.q = e.target.value; pinta(); }; document.querySelectorAll('[data-erm]').forEach(b => b.onclick = () => { S.er.medio = b.dataset.erm; document.querySelectorAll('[data-erm]').forEach(x => x.classList.toggle('on', x === b)); pinta(); });
   } catch (e) { $('#erBody').innerHTML = `<div class="empty">No se pudo cargar Erick. ${esc(e.message || '')}</div>`; }
 }
+/* ===================== CARROS (mantenimiento de unidades) ===================== */
+const veCarros = () => veCaja() || esAdmin();
+const CAR_CATS = ['Motor', 'Enfriamiento', 'Llantas', 'Frenos', 'Electrico', 'Suspension', 'Transmision/Clutch', 'Carroceria', 'Grua/Servicio', 'Otro'];
+const carFecha = s => { if (!s) return '—'; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '-' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(m) - 1] + '-' + y.slice(2); };
+const carPill = e => `<span class="chip ${e === 'Funcionando' ? 'cobrado' : 'autorizado'}">${esc(e)}</span>`;
+async function carFirmar(paths) {
+  const ps = [...new Set((paths || []).filter(Boolean))]; const M = {}; if (!ps.length) return M;
+  const { data } = await sb.storage.from(BUCKET).createSignedUrls(ps, 3600);
+  (data || []).forEach(r => { if (r.signedUrl) M[r.path] = r.signedUrl; }); return M;
+}
+function carComprimir(file, max) {
+  return new Promise((ok, no) => { const im = new Image(); const u = URL.createObjectURL(file);
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen.')), 'image/jpeg', 0.82); };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('Imagen no válida.')); }; im.src = u; });
+}
+async function viewCarros() {
+  const tok = S.carTok = (S.carTok || 0) + 1;
+  S.car = Object.assign({ sel: null, q: '', est: '' }, S.car || {});
+  if (S.car.sel) return carDetalle(S.car.sel, tok);
+  $('#view').innerHTML = `<div class="pagehead"><h2>Carros</h2><span class="sub">Historial de mantenimiento de la flotilla</span></div>
+  <div class="fo-bar"><input id="carQ" placeholder="Buscar unidad, placa u operador" value="${esc(S.car.q)}" style="min-width:300px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit">
+   <select id="carE"><option value="">Todos los estatus</option><option ${S.car.est === 'Funcionando' ? 'selected' : ''}>Funcionando</option><option ${S.car.est === 'Mantenimiento' ? 'selected' : ''}>Mantenimiento</option></select></div><div id="carBody"><div class="sk"></div><div class="sk"></div></div>`;
+  try {
+    const [c, m] = await Promise.all([sb.from('carros').select('*').order('orden'), sb.from('carros_mantenimientos').select('carro_id,fecha').order('fecha', { ascending: false }).limit(1000)]);
+    if (c.error) throw c.error; if (m.error) throw m.error;
+    if (S.tab !== 'carros' || tok !== S.carTok) return;
+    const ult = {}; (m.data || []).forEach(r => { if (!ult[r.carro_id]) ult[r.carro_id] = r.fecha; });
+    const U = c.data || []; const url = await carFirmar(U.map(u => u.foto_path));
+    const pinta = () => { const q = S.car.q.toLowerCase().trim(); const L = U.filter(u => (!S.car.est || u.estatus === S.car.est) && (!q || [u.nombre, u.placa, u.operador, u.modelo].join(' ').toLowerCase().includes(q)));
+      $('#carBody').innerHTML = L.length ? `<div class="car-g">${L.map(u => `<div class="card car-c" data-car="${u.id}"><div class="car-f" style="${url[u.foto_path] ? `background-image:url('${url[u.foto_path]}')` : ''}">${url[u.foto_path] ? '' : 'Sin foto'}</div>
+        <div class="car-b"><div class="car-h"><h3>${esc(u.nombre)}</h3>${carPill(u.estatus)}</div>
+        <div class="car-kv"><span>Modelo</span><b>${esc(u.modelo || '—')}</b><span>Placas</span><b>${esc(u.placa || 'Sin placa')}</b><span>Operador</span><b>${esc(u.operador || '—')}</b><span>Último servicio</span><b>${carFecha(ult[u.id])}</b></div>
+        ${u.pendiente ? `<div class="car-pn"><b>Pendiente:</b> ${esc(u.pendiente)}</div>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Sin unidades para mostrar.</div>';
+      document.querySelectorAll('[data-car]').forEach(b => b.onclick = () => { S.car.sel = Number(b.dataset.car); viewCarros(); }); };
+    pinta(); $('#carQ').oninput = e => { S.car.q = e.target.value; pinta(); }; $('#carE').onchange = e => { S.car.est = e.target.value; pinta(); };
+  } catch (e) { $('#carBody').innerHTML = `<div class="empty">No se pudo cargar Carros. ${esc(errMsg(e))}</div>`; }
+}
+async function carDetalle(id, tok) {
+  $('#view').innerHTML = `<div class="pagehead"><h2>Carros</h2><span class="sub">Historial de mantenimiento</span></div><div id="carBody"><div class="sk"></div><div class="sk"></div></div>`;
+  try {
+    const [c, m] = await Promise.all([sb.from('carros').select('*').eq('id', id).single(), sb.from('carros_mantenimientos').select('*').eq('carro_id', id).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(1000)]);
+    if (c.error) throw c.error; if (m.error) throw m.error;
+    if (S.tab !== 'carros' || tok !== S.carTok) return;
+    const u = c.data, R = m.data || []; const url = await carFirmar([u.foto_path, ...R.map(r => r.archivo_path)]);
+    const km = (R.find(r => r.km) || {}).km;
+    $('#carBody').innerHTML = `<div style="margin-bottom:12px"><button class="btn ghost" id="carBack">← Volver a la lista</button></div>
+    <div class="card"><div class="car-hd"><div class="car-f" id="carFoto" title="Cambiar foto" style="${url[u.foto_path] ? `background-image:url('${url[u.foto_path]}')` : ''}">${url[u.foto_path] ? '' : 'Subir foto'}</div>
+      <div style="flex:1;min-width:240px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(u.nombre)}</h2>${carPill(u.estatus)}</div>
+       <div class="car-kv"><span>Modelo</span><b>${esc(u.modelo || '—')}</b><span>Placas</span><b>${esc(u.placa || 'Sin placa')}</b><span>Operador</span><b>${esc(u.operador || '—')}</b><span>Último kilometraje</span><b>${km ? Number(km).toLocaleString('es-MX') : '—'}</b></div></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><button class="btn gold" id="carAdd">+ Agregar mantenimiento</button><button class="btn ghost" id="carEdit">Editar ficha</button><input type="file" id="carFile" accept="image/*" hidden></div></div>
+      ${u.pendiente ? `<div class="warnbox" style="margin-top:12px"><b>Pendiente:</b> ${esc(u.pendiente)}</div>` : ''}</div>
+    <div class="card" style="margin-top:12px"><div class="fo-tw"><table class="fo-t"><thead><tr><th>Fecha</th><th>Km</th><th>Categoría</th><th>Descripción</th><th>Proveedor</th><th>Folio</th><th class="r">Costo</th></tr></thead><tbody>${R.length ? R.map(r => `<tr><td style="white-space:nowrap">${carFecha(r.fecha)}</td><td>${r.km ? Number(r.km).toLocaleString('es-MX') : '—'}</td><td>${esc(r.categoria || '—')}</td><td>${esc(r.descripcion)}${url[r.archivo_path] ? ` <a href="${url[r.archivo_path]}" target="_blank" rel="noopener">Ver archivo</a>` : ''}</td><td>${esc(r.proveedor || '—')}</td><td>${r.folio ? `<span class="chip historial">${esc(r.folio)}</span>` : '—'}</td><td class="r">${fmt(r.costo)}</td></tr>`).join('') : '<tr><td colspan="7" class="mut">Sin mantenimientos registrados.</td></tr>'}</tbody></table></div></div>`;
+    $('#carBack').onclick = () => { S.car.sel = null; viewCarros(); };
+    $('#carFoto').onclick = () => $('#carFile').click();
+    $('#carFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Subiendo foto…');
+        const b = await carComprimir(f, 1100); const path = `carros/${id}/foto-${Date.now()}.jpg`;
+        const up = await sb.storage.from(BUCKET).upload(path, b, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+        await rpc('carros_actualizar', { p_id: id, p: { foto_path: path } }); toast('Foto actualizada.', 'ok'); carDetalle(id, tok);
+      } catch (er) { toast(errMsg(er), 'err'); } };
+    $('#carAdd').onclick = () => carFormMant(u, tok);
+    $('#carEdit').onclick = () => carFormFicha(u, tok);
+  } catch (e) { $('#carBody').innerHTML = `<div class="empty">No se pudo cargar la unidad. ${esc(errMsg(e))}</div>`; }
+}
+function carFormMant(u, tok) {
+  const hoy = fechaMty(Date.now());
+  openModal(`<div class="car-fm"><h3 style="margin-top:0">Agregar mantenimiento</h3><div class="mut sm" style="margin-bottom:10px">${esc(u.nombre)} · ${esc(u.placa || '')}</div>
+   <div class="grid2"><div><label>Fecha</label><input type="date" id="cmF" value="${hoy}"></div><div><label>Kilometraje</label><input type="number" id="cmK" placeholder="Opcional"></div>
+   <div><label>Categoría</label><select id="cmC">${CAR_CATS.map(c => `<option>${c}</option>`).join('')}</select></div><div><label>Costo</label><input type="number" step="0.01" id="cmM" placeholder="0.00"></div></div>
+   <label style="margin-top:10px;display:block">Descripción</label><textarea id="cmD" rows="3" placeholder="Reparación o servicio realizado" style="width:100%"></textarea>
+   <div class="grid2" style="margin-top:10px"><div><label>Taller o proveedor</label><input id="cmP"></div><div><label>Folio</label><input id="cmO" placeholder="Folio o cheque"></div></div>
+   <label style="margin-top:10px;display:block">Factura o comprobante (opcional)</label><input type="file" id="cmA" accept="application/pdf,image/*">
+   <div class="mut sm" style="margin-top:8px">Si el pago es compartido (50%), se requiere capturar solo la parte que paga la empresa e indicar el costo total en la descripción.</div>
+   <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn gold" id="cmGo">Guardar</button></div></div>`);
+  $('#cmGo').onclick = async e => { const b = e.currentTarget; const d = $('#cmD').value.trim(), m = $('#cmM').value;
+    if (!d || m === '' || !$('#cmF').value) return toast('Se requiere fecha, descripción y costo.', 'err');
+    b.disabled = true;
+    try { let path = null; const f = $('#cmA').files[0];
+      if (f) { const ext = (f.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, ''); path = `carros/${u.id}/mant-${Date.now()}.${ext}`; const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'application/octet-stream' }); if (up.error) throw up.error; }
+      await rpc('carros_agregar_mant', { p: { carro_id: u.id, fecha: $('#cmF').value, km: $('#cmK').value, categoria: $('#cmC').value, descripcion: d, proveedor: $('#cmP').value.trim(), folio: $('#cmO').value.trim(), costo: m, archivo_path: path } });
+      closeModal(); toast('Mantenimiento agregado.', 'ok'); carDetalle(u.id, tok);
+    } catch (er) { b.disabled = false; toast(errMsg(er), 'err'); } };
+}
+function carFormFicha(u, tok) {
+  openModal(`<div class="car-fm"><h3 style="margin-top:0">Editar ficha · ${esc(u.nombre)}</h3>
+   <div class="grid2"><div><label>Placas</label><input id="cfP" value="${esc(u.placa || '')}"></div><div><label>Operador</label><input id="cfO" value="${esc(u.operador || '')}"></div>
+   <div><label>Estatus</label><select id="cfE"><option ${u.estatus === 'Funcionando' ? 'selected' : ''}>Funcionando</option><option ${u.estatus === 'Mantenimiento' ? 'selected' : ''}>Mantenimiento</option></select></div></div>
+   <label style="margin-top:10px;display:block">Pendiente</label><textarea id="cfN" rows="3" style="width:100%">${esc(u.pendiente || '')}</textarea>
+   <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn gold" id="cfGo">Guardar</button></div></div>`);
+  $('#cfGo').onclick = async e => { const b = e.currentTarget; b.disabled = true;
+    try { await rpc('carros_actualizar', { p_id: u.id, p: { placa: $('#cfP').value.trim(), operador: $('#cfO').value.trim(), estatus: $('#cfE').value, pendiente: $('#cfN').value.trim() } }); closeModal(); toast('Ficha actualizada.', 'ok'); carDetalle(u.id, tok); }
+    catch (er) { b.disabled = false; toast(errMsg(er), 'err'); } };
+}
 const nomChip = c => { const m = String(c.concepto || '').match(/^\s*N[OÓ]MINA\s*#?\s*(\d+)/i); return m ? ' <span class="fo-e ok" style="margin-left:6px">NÓMINA ' + m[1] + '</span>' : ''; };
 async function nominaVigente() {
   const { data } = await sb.from('cheques').select('chequera_id,numero_cheque,concepto,fecha,estatus').ilike('concepto', 'NOMINA %').neq('estatus', 'cancelado').eq('oculto', false).gte('fecha', new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10)).order('fecha', { ascending: false });
@@ -1694,21 +1791,21 @@ function abrirModulo(m, desdeHist) {
   const B = document.body;
   if (m === 'cancun' && veCancun()) {   // Cancún: tercer módulo del selector de arriba (usa la misma pantalla de Cheques, sin pestañas)
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cancun'));
     go('cancun'); altoHeader(); return;
   }
   if (m === 'cajaef' && veCaja()) {   // Caja: efectivo semanal (cheques 4% y nómina contra el Acumulado); misma pantalla de Cheques, sin pestañas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun');
     document.querySelectorAll('header.top .modsw button').forEach(b => b.classList.toggle('on', b.dataset.mod === 'cajaef'));
     go('cajaef'); altoHeader(); return;
   }
-  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss' || m === 'hoja' || m === 'repp') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
+  if ((m === 'ing' && veIngresos()) || (m === 'rentas' && veRentas()) || (m === 'carros' && veCarros()) || ((m === 'folios' || m === 'balance' || m === 'acum' || m === 'cfin' || m === 'erick' || m === 'imss' || m === 'hoja' || m === 'repp') && veFin())) {   // Ingresos y Rentas viven dentro de Finanzas
     if (B.classList.contains('modo-caja')) abrirModulo('cheques');
-    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp'].includes(S.tab)) S.tabPrev = S.tab;
+    if (!['cancun', 'cajaef', 'ing', 'rentas', 'folios', 'balance', 'acum', 'cfin', 'erick', 'imss', 'hoja', 'repp', 'carros'].includes(S.tab)) S.tabPrev = S.tab;
     B.classList.add('modo-cancun'); go(m); altoHeader(); return;
   }
   if (B.classList.contains('modo-cancun')) {
@@ -2125,7 +2222,7 @@ function go(tab) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'nuevo') S.F = null;
   { const b = $('#selbar'); if (b) b.classList.add('hidden'); }
-  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, fact: viewFacturas, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, repp: viewRepPlaton, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf }[tab])();
+  ({ pend: viewPend, cheques: viewCheques, nuevo: viewNuevo, series: viewSeries, bit: viewBit, rep: viewRep, fact: viewFacturas, folios: viewFolios, balance: viewBalance, acum: viewAcum, cfin: viewCancunFin, erick: viewErick, imss: viewImss, hoja: viewHoja, repp: viewRepPlaton, ing: viewIng, rentas: viewRentas, cancun: viewCancun, cajaef: viewCajaEf, carros: viewCarros }[tab])();
   window.scrollTo(0, 0);
   refreshPendCount(); cargarAlertas(); selloActualiza();
 }
@@ -2744,7 +2841,7 @@ function viewCheques() {
     <input type="text" id="fq" placeholder="Buscar beneficiario, cheque o folio" value="${esc(f.q)}">
     <button class="btn ghost sm flimpia" id="flimpia" data-act="flimpia" title="Quitar todos los filtros" ${f.ch.length || f.mes.length || f.st.length || f.q || f.tr || f.fa ? '' : 'hidden'}><span class="lt">Limpiar</span><span class="lx">✕</span></button><div class="fdds">${fddHtml('ch')}${fddHtml('mes')}${fddHtml('st')}<button type="button" class="btn ${f.tr ? 'gold' : 'ghost'} sm" id="ftr" data-act="ftr" title="Cheques de traspaso entre cuentas propias o fondeo">Traspaso/fondeo</button><button type="button" class="btn ${f.fa ? 'gold' : 'ghost'} sm" id="ffa" data-act="ffa" title="Cheques pendientes o autorizados sin factura adjunta">Pdte. factura</button></div>
   </div></div>
-  <div class="row" style="margin-bottom:12px"><button class="btn ghost sm" data-act="huecos">Huecos de numeración</button>${puedeCapturar() ? '<button class="btn ghost sm" data-act="conciliar">Conciliar banco</button>' : ''}${puedeOperar() ? '<button class="btn ghost sm" data-act="cancelado">Registrar cancelado</button>' : ''}<button class="btn ghost sm" data-act="selvis" title="Marcar la póliza de todos los cheques mostrados">Marcar pólizas visibles</button><button class="btn gold sm" id="bselpol" data-act="selpol" ${selPolSet().size ? '' : 'hidden'}>Imprimir pólizas (${selPolSet().size})</button><button class="btn ghost sm" id="bselnada" data-act="selnada" ${selPolSet().size ? '' : 'hidden'}>Quitar selección</button></div><div id="resumen"></div><div id="lst" class="spin">Cargando…</div><div id="more" class="r"></div>`;
+  <div class="row" style="margin-bottom:12px"><button class="btn ghost sm" data-act="huecos">Huecos de numeración</button><button class="btn ghost sm" data-act="xlsxchq">Descargar Excel</button>${puedeCapturar() ? '<button class="btn ghost sm" data-act="conciliar">Conciliar banco</button>' : ''}${puedeOperar() ? '<button class="btn ghost sm" data-act="cancelado">Registrar cancelado</button>' : ''}<button class="btn ghost sm" data-act="selvis" title="Marcar la póliza de todos los cheques mostrados">Marcar pólizas visibles</button><button class="btn gold sm" id="bselpol" data-act="selpol" ${selPolSet().size ? '' : 'hidden'}>Imprimir pólizas (${selPolSet().size})</button><button class="btn ghost sm" id="bselnada" data-act="selnada" ${selPolSet().size ? '' : 'hidden'}>Quitar selección</button></div><div id="resumen"></div><div id="lst" class="spin">Cargando…</div><div id="more" class="r"></div>`;
   let t; $('#fq').oninput = e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); fddResumenes(); loadList(true); }, 350); };
   $('.fbar').addEventListener('change', e => {
     const cb = e.target.closest('input[type=checkbox][data-fk]'); if (!cb) return;
@@ -4599,6 +4696,46 @@ async function concExcel() {
   XLSX.writeFile(wb, `CONCILIACION_${nom.replace(/\s+/g, '_')}_${C.hasta}.xlsx`);
 }
 
+/* ===================== DESCARGA EN EXCEL DEL HISTORIAL DE CHEQUES ===================== */
+async function descargarExcelCheques(btn) {
+  const f = S.filt; const txt = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Generando…'; }
+  try {
+    await cargarSheetJS();
+    const term = f.q.replace(/[,()%*"\\:]/g, ' ').replace(/\s+/g, ' ').trim();
+    let ids = [], idsFa = [];
+    if (term) { const { data: fo } = await sb.from('cheque_folios').select('cheque_id').eq('activo', true).or(`folio_numero.ilike.${term},proveedor.ilike.*${term}*`).limit(200); ids = [...new Set((fo || []).map(x => x.cheque_id))]; }
+    if (f.fa) {
+      const [cq, aq] = await Promise.all([fetchAll(() => sb.from('cheques').select('id,sin_factura_motivo').eq('es_historial', false).in('estatus', ['pendiente', 'autorizado'])), fetchAll(() => sb.from('archivos').select('cheque_id').eq('tipo', 'factura').eq('activo', true))]);
+      const con = new Set((aq || []).map(x => x.cheque_id)); idsFa = (cq || []).filter(x => !con.has(x.id) && (!x.sin_factura_motivo || /^PDTE/i.test(x.sin_factura_motivo))).map(x => x.id);
+    }
+    const g = filtroGrupos(f, term, ids, idsFa);
+    let out = [], from = 0; const N = 1000;
+    for (;;) {
+      let q = sb.from('cheques').select('fecha,beneficiario,monto,concepto,chequera_id,numero_cheque');
+      if (f.ch.length) q = q.in('chequera_id', f.ch.map(Number));
+      if (g.length === 1) q = q.or(g[0].join(','));
+      else if (g.length > 1) q = q.or(`and(${g.map(x => `or(${x.join(',')})`).join(',')})`);
+      if (!f.st.includes('cancelado')) q = q.neq('estatus', 'cancelado');
+      const { data, error } = await q.order('fecha', { ascending: false }).order('numero_cheque', { ascending: false }).order('id').range(from, from + N - 1);
+      if (error) throw error; out = out.concat(data || []); if (!data || data.length < N) break; from += N;
+    }
+    if (!out.length) { toast('Sin cheques para descargar con los filtros actuales.', 'err'); return; }
+    const serie = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5) + 25569; };
+    const hoja = rows => {
+      const ws = XLSX.utils.aoa_to_sheet([['Fecha', 'Beneficiario', 'Monto', 'Concepto']].concat(rows.map(r => [serie(r.fecha), r.beneficiario, Number(r.monto), r.concepto])));
+      const n = rows.length;
+      for (let i = 2; i <= n + 1; i++) { ws['A' + i].z = '[$-80A]dd-mmm-yy;@'; ws['C' + i].z = '$#,##0.00'; }
+      ws['A' + (n + 2)] = { t: 's', v: 'TOTAL' }; ws['C' + (n + 2)] = { t: 'n', f: `SUM(C2:C${n + 1})`, v: rows.reduce((a, r) => a + Number(r.monto), 0), z: '$#,##0.00' };
+      ws['!ref'] = `A1:D${n + 2}`; ws['!cols'] = [{ wch: 12 }, { wch: 44 }, { wch: 16 }, { wch: 70 }]; return ws;
+    };
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hoja(out), 'TODAS');
+    const porCh = {}; out.forEach(r => { const k = chequeraNombre(r.chequera_id) || ('Chequera ' + r.chequera_id); (porCh[k] = porCh[k] || []).push(r); });
+    Object.keys(porCh).sort().forEach(k => XLSX.utils.book_append_sheet(wb, hoja(porCh[k]), k.replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31)));
+    XLSX.writeFile(wb, `Cheques_${fechaMty(Date.now())}.xlsx`);
+    toast(`Excel descargado: ${out.length} cheques.`, 'ok');
+  } catch (e) { toast(errMsg(e), 'err'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = txt; } }
+}
 /* ===================== RESPALDO EN EXCEL ===================== */
 function cargarSheetJS() {
   if (window.XLSX) return Promise.resolve();
@@ -4951,6 +5088,7 @@ document.addEventListener('click', async ev => {
       case 'concrevisar': await concRevisar(); break;
       case 'okconc': await concAplicar(); break;
       case 'concxls': await concExcel(); break;
+      case 'xlsxchq': { await descargarExcelCheques(el); break; }
       case 'huecos': { openModal('<div class="spin">Revisando…</div>'); await cargarAlertas(true); dlgHuecos(); break; }
       case 'motivohuecos': {
         const q = Number(el.dataset.q), inp = $('#mh_' + q), m = inp ? inp.value.trim() : '';
@@ -4999,7 +5137,7 @@ document.addEventListener('click', async ev => {
   finally { if (guard) { delete el.dataset.busy; if (el.isConnected && el.textContent !== 'Copiando…') el.disabled = false; } }
 });
 function refreshView(soft) {
-  if (S.tab === 'pend') viewPend(); else if (S.tab === 'cheques') loadList(true); else if (S.tab === 'bit') viewBit(); else if (S.tab === 'ing') viewIng(); else if (S.tab === 'rentas') viewRentas();
+  if (S.tab === 'pend') viewPend(); else if (S.tab === 'cheques') loadList(true); else if (S.tab === 'bit') viewBit(); else if (S.tab === 'ing') viewIng(); else if (S.tab === 'rentas') viewRentas(); else if (S.tab === 'carros') viewCarros();
   refreshPendCount();
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__pwaPrompt = e; });
